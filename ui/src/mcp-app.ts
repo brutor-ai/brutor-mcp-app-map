@@ -75,7 +75,11 @@ const map = L.map(mapEl, {
 // that rule and is intended for embedded use, with attribution to
 // both CARTO and OSM (per their attribution guidelines). Drop-in
 // compatible with Leaflet's tile layer.
-L.tileLayer("https://{s}.basemaps.cartocdn.com/voyager/{z}/{x}/{y}{r}.png", {
+// CARTO's Voyager basemap lives under the `rastertiles/` prefix —
+// `https://{s}.basemaps.cartocdn.com/voyager/...` (without it) returns
+// 404. The `light_all` and `dark_all` styles do NOT need the prefix,
+// which is why people sometimes confuse the two URL shapes.
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
     maxZoom: 19,
     subdomains: "abcd",
     attribution:
