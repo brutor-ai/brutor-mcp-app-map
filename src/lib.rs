@@ -331,10 +331,12 @@ pub fn ui_meta() -> Value {
             "resourceUri": RESOURCE_URI,
             "csp": {
                 // Explicit CSP for the iframe content. Leaflet pulls
-                // tiles from OpenStreetMap; the bundled HTML loads
-                // tile images from there. No external scripts —
+                // tiles from CARTO's basemap CDN (Voyager); we picked
+                // CARTO because OpenStreetMap's tile servers reject
+                // requests without a Referer header, which sandboxed
+                // srcdoc iframes don't send. No external scripts —
                 // everything is inlined by Vite.
-                "img-src": ["'self'", "data:", "https://*.tile.openstreetmap.org"],
+                "img-src": ["'self'", "data:", "https://*.basemaps.cartocdn.com"],
                 "connect-src": ["'self'"],
                 "style-src": ["'self'", "'unsafe-inline'"],
             },

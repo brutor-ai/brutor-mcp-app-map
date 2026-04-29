@@ -63,9 +63,23 @@ const map = L.map(mapEl, {
     attributionControl: true,
 }).setView([20, 0], 2);
 
-L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+// Tile source: CARTO Voyager (free, OSM-derived, no Referer required).
+//
+// Why not the canonical OSM tiles? OpenStreetMap's volunteer tile
+// servers enforce a Referer-presence rule per
+// https://operations.osmfoundation.org/policies/tiles/. MCP App
+// bundles render inside a sandboxed iframe (`srcdoc` +
+// `sandbox="allow-scripts"` without `allow-same-origin`) which has an
+// opaque origin, so tile requests carry no usable Referer and OSM
+// returns 403 "Access blocked". CARTO's basemap CDN does not enforce
+// that rule and is intended for embedded use, with attribution to
+// both CARTO and OSM (per their attribution guidelines). Drop-in
+// compatible with Leaflet's tile layer.
+L.tileLayer("https://{s}.basemaps.cartocdn.com/voyager/{z}/{x}/{y}{r}.png", {
     maxZoom: 19,
-    attribution: "© OpenStreetMap contributors",
+    subdomains: "abcd",
+    attribution:
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
 }).addTo(map);
 
 let markerLayer: L.LayerGroup | null = null;
