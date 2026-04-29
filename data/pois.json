@@ -1,0 +1,27 @@
+[
+  {"name": "Eiffel Tower", "type": "landmark", "lat": 48.8584, "lng": 2.2945, "country": "FR"},
+  {"name": "Le Jules Verne", "type": "restaurant", "lat": 48.8582, "lng": 2.2944, "country": "FR"},
+  {"name": "Café Constant", "type": "restaurant", "lat": 48.8583, "lng": 2.3050, "country": "FR"},
+  {"name": "Trocadéro Gardens", "type": "park", "lat": 48.8615, "lng": 2.2890, "country": "FR"},
+  {"name": "Musée du quai Branly", "type": "museum", "lat": 48.8612, "lng": 2.2980, "country": "FR"},
+
+  {"name": "Statue of Liberty", "type": "landmark", "lat": 40.6892, "lng": -74.0445, "country": "US"},
+  {"name": "Battery Park", "type": "park", "lat": 40.7033, "lng": -74.0170, "country": "US"},
+  {"name": "Ellis Island", "type": "landmark", "lat": 40.6995, "lng": -74.0394, "country": "US"},
+  {"name": "Pier A Harbor House", "type": "restaurant", "lat": 40.7041, "lng": -74.0177, "country": "US"},
+
+  {"name": "Tokyo Tower", "type": "landmark", "lat": 35.6586, "lng": 139.7454, "country": "JP"},
+  {"name": "Zojo-ji Temple", "type": "landmark", "lat": 35.6575, "lng": 139.7488, "country": "JP"},
+  {"name": "Tofuya Ukai", "type": "restaurant", "lat": 35.6580, "lng": 139.7461, "country": "JP"},
+  {"name": "Shiba Park", "type": "park", "lat": 35.6555, "lng": 139.7484, "country": "JP"},
+
+  {"name": "Sydney Opera House", "type": "landmark", "lat": -33.8568, "lng": 151.2153, "country": "AU"},
+  {"name": "Royal Botanic Garden Sydney", "type": "park", "lat": -33.8642, "lng": 151.2166, "country": "AU"},
+  {"name": "Bennelong Restaurant", "type": "restaurant", "lat": -33.8565, "lng": 151.2151, "country": "AU"},
+
+  {"name": "Big Ben", "type": "landmark", "lat": 51.5007, "lng": -0.1246, "country": "GB"},
+  {"name": "Westminster Abbey", "type": "landmark", "lat": 51.4994, "lng": -0.1273, "country": "GB"},
+  {"name": "St. James's Park", "type": "park", "lat": 51.5025, "lng": -0.1340, "country": "GB"},
+  {"name": "The Cinnamon Club", "type": "restaurant", "lat": 51.4975, "lng": -0.1278, "country": "GB"},
+  {"name": "Tate Britain", "type": "museum", "lat": 51.4910, "lng": -0.1276, "country": "GB"}
+]
