@@ -82,6 +82,23 @@ L.tileLayer("https://{s}.basemaps.cartocdn.com/voyager/{z}/{x}/{y}{r}.png", {
         '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors © <a href="https://carto.com/attributions">CARTO</a>',
 }).addTo(map);
 
+// Force a re-measure once the iframe has settled.
+//
+// MCP App bundles render inside a sandboxed iframe whose height is
+// set by the host *after* the document has parsed and our scripts
+// have run. Leaflet measures the map container exactly once at
+// `L.map(...)` time — if that fires while the iframe is still 0×0
+// (or the host's `initialHeight` hasn't been applied), Leaflet
+// computes a zero-tile viewport and never requests any tiles, so
+// the bundle sits forever showing "Loading…". `invalidateSize()`
+// triggers a fresh measurement + tile load. We call it on the next
+// tick (sync postMessage delivery is already complete by then) and
+// again on `window.resize` so the host's ui/resize round-trip also
+// kicks tiles to load.
+const kickResize = () => map.invalidateSize();
+setTimeout(kickResize, 0);
+window.addEventListener("resize", kickResize);
+
 let markerLayer: L.LayerGroup | null = null;
 
 function setStatus(text: string, hideAfterMs = 0): void {
