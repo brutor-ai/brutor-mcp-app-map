@@ -74,7 +74,8 @@ on every newly-provisioned tenant.
 ### 2. Local dev (db / qdrant / redis / mcp-app-map dockerized,
 gateway-core/control native)
 
-Add to `brutor-gateway-deploy/docker-compose/docker-compose.yml`,
+Add to `brutor-gateway-control/docker-compose.yml` (the dev compose
+that runs alongside natively-running gateway-control / gateway-core),
 expose the port to the host so natively-running gateway-core can
 reach it:
 

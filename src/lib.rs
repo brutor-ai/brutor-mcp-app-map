@@ -319,8 +319,14 @@ pub fn initialize_result() -> Value {
     })
 }
 
-pub fn tools_list_result() -> Value {
-    let ui_meta = json!({
+/// `_meta.ui` block attached to both tool definitions (in
+/// `tools/list`) AND every `tools/call` result. The portal's
+/// `extractMcpAppRef` keys off `_meta.ui.resourceUri` on the result
+/// to decide whether to mount an iframe — without it on the result,
+/// the portal renders the text content as plain chat output and the
+/// map never appears.
+pub fn ui_meta() -> Value {
+    json!({
         "ui": {
             "resourceUri": RESOURCE_URI,
             "csp": {
@@ -334,7 +340,11 @@ pub fn tools_list_result() -> Value {
             },
             "permissions": []
         }
-    });
+    })
+}
+
+pub fn tools_list_result() -> Value {
+    let ui_meta = ui_meta();
 
     json!({
         "tools": [
@@ -468,6 +478,7 @@ pub fn tool_show_location(args: &Value, tenant_id: &str) -> Result<Value, Value>
             {"type": "text", "text": format!("Showing {} at {:.4}, {:.4}", parsed.lat, parsed.lng, zoom)},
         ],
         "structuredContent": payload,
+        "_meta": ui_meta(),
     }))
 }
 
@@ -568,6 +579,7 @@ pub fn tool_find_nearby(args: &Value, tenant_id: &str) -> Result<Value, Value> {
     Ok(json!({
         "content": [{"type": "text", "text": summary}],
         "structuredContent": payload,
+        "_meta": ui_meta(),
     }))
 }
 
@@ -826,6 +838,9 @@ mod tests {
         assert_eq!(r["structuredContent"]["marker"]["name"], "Eiffel Tower");
         assert_eq!(r["structuredContent"]["view"]["zoom"], 16);
         assert!(r["content"].is_array());
+        // _meta.ui.resourceUri is what the portal looks for to mount the
+        // iframe — without it the chat just renders text.
+        assert_eq!(r["_meta"]["ui"]["resourceUri"], RESOURCE_URI);
     }
 
     #[test]
@@ -906,6 +921,10 @@ mod tests {
         assert!(markers.is_empty());
         let text = r["content"][0]["text"].as_str().unwrap();
         assert!(text.starts_with("No "));
+        // Even the empty-result path must carry the UI hint so the
+        // portal opens the iframe and shows "no markers" instead of
+        // collapsing to a plain text message.
+        assert_eq!(r["_meta"]["ui"]["resourceUri"], RESOURCE_URI);
     }
 
     #[test]
