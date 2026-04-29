@@ -15,6 +15,26 @@ use tracing_subscriber::{EnvFilter, prelude::*};
 
 #[tokio::main]
 async fn main() {
+    // `--health-probe` is the distroless-friendly liveness check the
+    // ECS task definition + docker-compose healthcheck both call. It
+    // doesn't spin up tracing or load any state — just dials the
+    // listen port and exits 0 on success, 1 on failure. Runs in
+    // ~5ms so ECS' 10s healthCheck timeout has plenty of headroom.
+    let argv: Vec<String> = std::env::args().collect();
+    if argv.iter().any(|a| a == "--health-probe") {
+        let bind = std::env::var("MCP_MAP_BIND")
+            .unwrap_or_else(|_| "0.0.0.0:3001".to_string());
+        // Probe over loopback even when MCP_MAP_BIND is `0.0.0.0:N` —
+        // a probe must always land on the same container. Extract the
+        // port and dial 127.0.0.1:<port>.
+        let port = bind
+            .rsplit(':')
+            .next()
+            .and_then(|p| p.parse::<u16>().ok())
+            .unwrap_or(3001);
+        std::process::exit(probe_localhost(port));
+    }
+
     init_tracing();
 
     let bind: SocketAddr = std::env::var("MCP_MAP_BIND")
@@ -71,6 +91,30 @@ async fn main() {
     .expect("server crashed");
 
     info!("brutor-mcp-app-map exiting");
+}
+
+/// Synchronous TCP-connect probe to localhost:<port>. Returns the
+/// process exit code: 0 on success, 1 on any failure. Times out
+/// fast — 2 seconds — so a hung listener doesn't stretch ECS'
+/// healthCheck window.
+fn probe_localhost(port: u16) -> i32 {
+    use std::io::Write;
+    use std::net::TcpStream;
+
+    let addr = format!("127.0.0.1:{port}");
+    match TcpStream::connect_timeout(
+        &addr.parse().expect("loopback address must parse"),
+        std::time::Duration::from_secs(2),
+    ) {
+        Ok(_) => 0,
+        Err(e) => {
+            // Use stderr directly — tracing isn't initialised in the
+            // probe path. ECS captures the line in CloudWatch via the
+            // task's stderr stream.
+            let _ = writeln!(std::io::stderr(), "health probe failed: {e}");
+            1
+        }
+    }
 }
 
 fn init_tracing() {

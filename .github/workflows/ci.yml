@@ -1,0 +1,151 @@
+# =============================================================================
+# GitHub Actions Workflow — CI: Test, Lint, Format
+#
+# Runs the unified test surface for the brutor-mcp-app-map repo:
+#   - Rust:       cargo test (lib + integration), clippy, rustfmt
+#   - Bundle UI:  npm test (vitest) + npm run build (vite singlefile)
+#
+# The bundle UI build is part of CI because the Rust binary embeds the
+# bundle via `include_str!("../ui-dist/mcp-app.html")` — a broken UI
+# build would otherwise only surface in the Docker workflow. Catching
+# it here keeps the CI signal tight.
+# =============================================================================
+
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  # ===========================================================================
+  # Bundle UI: npm install, vitest run, vite build
+  # ===========================================================================
+  bundle:
+    name: Bundle UI
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: ui/package-lock.json
+
+      - name: Install bundle deps
+        working-directory: ui
+        run: npm ci --no-audit --no-fund
+
+      - name: Run bundle tests
+        working-directory: ui
+        run: npm run test:run
+
+      - name: Build bundle
+        working-directory: ui
+        run: npm run build
+
+      - name: Verify bundle artifact
+        run: |
+          test -s ui-dist/mcp-app.html
+          echo "✓ ui-dist/mcp-app.html exists ($(wc -c < ui-dist/mcp-app.html) bytes)"
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-dist
+          path: ui-dist/mcp-app.html
+          retention-days: 1
+
+  # ===========================================================================
+  # Server: cargo test (lib + integration)
+  # ===========================================================================
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    needs: bundle
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry + build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      # Pull the bundle artifact from the bundle job so include_str!
+      # resolves. Without this the placeholder `<!-- placeholder -->`
+      # in ui-dist/mcp-app.html (or no file at all) would either embed
+      # the wrong thing or fail the compile. Match the path the
+      # Dockerfile writes during stage 1.
+      - name: Download bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-dist
+          path: ui-dist
+
+      - name: cargo test (lib)
+        run: cargo test --lib --verbose
+
+      - name: cargo test (integration)
+        run: cargo test --tests --verbose
+
+  # ===========================================================================
+  # Clippy
+  # ===========================================================================
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    needs: bundle
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo registry + build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Download bundle artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ui-dist
+          path: ui-dist
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets --no-deps -- -D warnings
+
+  # ===========================================================================
+  # Rustfmt
+  # ===========================================================================
+  fmt:
+    name: Format
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: cargo fmt --check
+        run: cargo fmt --all -- --check
