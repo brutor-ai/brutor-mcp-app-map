@@ -220,18 +220,7 @@ pub async fn mcp_handler(
         "mcp request",
     );
 
-    let result = match req.method.as_str() {
-        "initialize" => Ok(initialize_result()),
-        "tools/list" => Ok(tools_list_result()),
-        "tools/call" => tools_call(&req.params, tenant_id),
-        "resources/list" => Ok(resources_list_result()),
-        "resources/read" => resources_read(&req.params),
-        "ping" => Ok(json!({})),
-        other => Err(rpc_error(
-            -32601,
-            format!("method '{other}' not implemented by brutor-mcp-app-map"),
-        )),
-    };
+    let result = dispatch_method(&req.method, &req.params, tenant_id);
 
     let response = match result {
         Ok(value) => json!({
@@ -305,12 +294,54 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 // MCP method handlers
 // ─────────────────────────────────────────────────────────────────────
 
+/// Dispatch an incoming RPC method to the matching handler.
+///
+/// Pulled out of `mcp_handler` so unit tests can exercise the
+/// match table without spinning up the Axum stack. `Ok` returns
+/// the `result` field of the JSON-RPC envelope; `Err` returns
+/// the `error` payload.
+pub fn dispatch_method(
+    method: &str,
+    params: &Value,
+    tenant_id: &str,
+) -> Result<Value, Value> {
+    match method {
+        "initialize" => Ok(initialize_result()),
+        "tools/list" => Ok(tools_list_result()),
+        "tools/call" => tools_call(params, tenant_id),
+        "resources/list" => Ok(resources_list_result()),
+        "resources/read" => resources_read(params),
+        // Empty-list responses for capability-discovery methods we
+        // don't actually use. Returning `-32601` produced noisy
+        // `Failed to load prompts` / `Failed to load resource
+        // templates` errors in the portal console (see
+        // `mcpClient.ts::loadPrompts` / `loadResourceTemplates`)
+        // because the portal probes every server unconditionally
+        // at connect time. Per the MCP spec it's perfectly valid
+        // to advertise zero items rather than refuse the method —
+        // the portal then renders an empty section instead of an
+        // error toast.
+        "prompts/list" => Ok(json!({ "prompts": [] })),
+        "resources/templates/list" => Ok(json!({ "resourceTemplates": [] })),
+        "ping" => Ok(json!({})),
+        other => Err(rpc_error(
+            -32601,
+            format!("method '{other}' not implemented by brutor-mcp-app-map"),
+        )),
+    }
+}
+
 pub fn initialize_result() -> Value {
+    // `prompts` is advertised so the spec-compliant portal stops
+    // logging "Failed to load prompts" against this server. The
+    // `prompts/list` handler returns an empty list, matching the
+    // declaration. Same shape as `tools` / `resources`.
     json!({
         "protocolVersion": PROTOCOL_VERSION,
         "capabilities": {
             "tools": {},
             "resources": {},
+            "prompts": {},
         },
         "serverInfo": {
             "name": "brutor-mcp-app-map",
@@ -755,6 +786,14 @@ mod tests {
         assert!(!v["serverInfo"]["version"].as_str().unwrap().is_empty());
         assert!(v["capabilities"]["tools"].is_object());
         assert!(v["capabilities"]["resources"].is_object());
+        // `prompts` must be advertised because we now respond to
+        // `prompts/list` with an empty list. If the capability is
+        // dropped the portal will go back to logging "Failed to
+        // load prompts" against this server every connect.
+        assert!(
+            v["capabilities"]["prompts"].is_object(),
+            "prompts capability must be advertised so the portal stops probing for -32601",
+        );
     }
 
     // ── tools_list_result ───────────────────────────────────────────
@@ -1163,6 +1202,51 @@ mod tests {
             assert!((-180.0..=180.0).contains(&p.lng), "{}: lng out of range", p.name);
             assert!(!p.name.is_empty(), "POI with empty name");
             assert!(!p.poi_type.is_empty(), "{}: empty type", p.name);
+        }
+    }
+
+    // ── dispatch_method: capability-discovery probes return empty
+    // lists rather than -32601 ─────────────────────────────────────
+
+    #[test]
+    fn dispatch_prompts_list_returns_empty_list() {
+        let result = dispatch_method("prompts/list", &json!({}), "default")
+            .expect("prompts/list must succeed");
+        let prompts = result["prompts"].as_array().expect("prompts must be array");
+        assert!(prompts.is_empty(), "prompts list must be empty: {result}");
+    }
+
+    #[test]
+    fn dispatch_resources_templates_list_returns_empty_list() {
+        let result = dispatch_method("resources/templates/list", &json!({}), "default")
+            .expect("resources/templates/list must succeed");
+        let templates = result["resourceTemplates"]
+            .as_array()
+            .expect("resourceTemplates must be array");
+        assert!(templates.is_empty(), "templates list must be empty: {result}");
+    }
+
+    #[test]
+    fn dispatch_unknown_method_still_returns_neg_32601() {
+        // The empty-list workaround is method-specific; truly
+        // unknown methods must still get the standard JSON-RPC
+        // method-not-found code so misbehaving clients show up
+        // in the proxy logs rather than silently succeeding.
+        let err = dispatch_method("does-not-exist", &json!({}), "default")
+            .expect_err("unknown method must return Err");
+        assert_eq!(err["code"], -32601);
+    }
+
+    #[test]
+    fn dispatch_known_methods_still_route_correctly() {
+        // Sanity: the dispatch refactor shouldn't have broken the
+        // existing four spec methods this server actually
+        // implements.
+        for m in ["initialize", "tools/list", "resources/list", "ping"] {
+            assert!(
+                dispatch_method(m, &json!({}), "default").is_ok(),
+                "method {m} must dispatch",
+            );
         }
     }
 }
