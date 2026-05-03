@@ -3,6 +3,20 @@
 Stateless, multi-tenant MCP server with an MCP-Apps Leaflet map UI.
 Single Docker image, three deployment scenarios.
 
+## Status (May 2026)
+
+- Implements `initialize`, `tools/list`, `tools/call`, `resources/list`,
+  `resources/read`, `prompts/list` (empty), `resources/templates/list`
+  (empty), and `ping`. Empty-list responses for the latter two stop
+  spec-compliant clients (the Brutor Portal) logging "Failed to load
+  prompts / templates" against this server every connect.
+- `initialize` advertises `tools`, `resources`, AND `prompts` capability
+  blocks so the portal short-circuits the discovery probe.
+- Method dispatch lives in `dispatch_method(method, params, tenant_id)`
+  — extracted from the Axum handler so the match table is unit-testable
+  without spinning up the HTTP stack. 54 lib tests covering happy paths
+  + the empty-list contract.
+
 ## What it does
 
 Two MCP tools, both returning an `_meta.ui.resourceUri` so MCP-host
