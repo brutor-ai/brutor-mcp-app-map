@@ -7,12 +7,12 @@
 //! negotiation in one place.
 
 use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
+use axum::http::{header, Request, StatusCode};
 use brutor_mcp_app_map::{
-    AppConfig, AppState, MCP_APP_MIME_TYPE, PROTOCOL_VERSION, RESOURCE_URI, build_app,
+    build_app, AppConfig, AppState, MCP_APP_MIME_TYPE, PROTOCOL_VERSION, RESOURCE_URI,
 };
 use http_body_util::BodyExt;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use tower::ServiceExt;
 
 // ─────────────────────────────────────────────────────────────────────
@@ -20,19 +20,31 @@ use tower::ServiceExt;
 // ─────────────────────────────────────────────────────────────────────
 
 fn open_app() -> axum::Router {
-    build_app(AppState { shared_secret: None }, AppConfig::default())
+    build_app(
+        AppState {
+            shared_secret: None,
+        },
+        AppConfig::default(),
+    )
 }
 
 fn auth_app(secret: &str) -> axum::Router {
     build_app(
-        AppState { shared_secret: Some(secret.into()) },
+        AppState {
+            shared_secret: Some(secret.into()),
+        },
         AppConfig::default(),
     )
 }
 
 /// POST /mcp with a JSON-RPC body. Optionally stamps Authorization
 /// and X-Tenant-ID headers so individual tests stay terse.
-fn rpc_request(method: &str, params: Value, bearer: Option<&str>, tenant: Option<&str>) -> Request<Body> {
+fn rpc_request(
+    method: &str,
+    params: Value,
+    bearer: Option<&str>,
+    tenant: Option<&str>,
+) -> Request<Body> {
     let body = json!({
         "jsonrpc": "2.0",
         "id": "1",
@@ -66,7 +78,10 @@ async fn body_to_json(resp: axum::response::Response) -> Value {
 #[tokio::test]
 async fn health_returns_200_with_status_ok() {
     let app = open_app();
-    let req = Request::builder().uri("/health").body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .uri("/health")
+        .body(Body::empty())
+        .unwrap();
     let resp = app.oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
 
@@ -81,7 +96,10 @@ async fn health_does_not_require_auth() {
     // Even when shared_secret is set, /health must remain reachable
     // for ECS / docker healthchecks (which don't carry a bearer).
     let app = auth_app("topsecret");
-    let req = Request::builder().uri("/health").body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .uri("/health")
+        .body(Body::empty())
+        .unwrap();
     let resp = app.oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
 }
@@ -414,7 +432,10 @@ async fn cors_preflight_options_for_mcp_succeeds() {
         .uri("/mcp")
         .header("origin", "https://portal.example.com")
         .header("access-control-request-method", "POST")
-        .header("access-control-request-headers", "content-type, authorization")
+        .header(
+            "access-control-request-headers",
+            "content-type, authorization",
+        )
         .body(Body::empty())
         .unwrap();
     let resp = app.oneshot(req).await.unwrap();

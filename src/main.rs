@@ -9,9 +9,9 @@
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use brutor_mcp_app_map::{AppConfig, AppState, build_app};
+use brutor_mcp_app_map::{build_app, AppConfig, AppState};
 use tracing::{info, warn};
-use tracing_subscriber::{EnvFilter, prelude::*};
+use tracing_subscriber::{prelude::*, EnvFilter};
 
 #[tokio::main]
 async fn main() {
@@ -22,8 +22,7 @@ async fn main() {
     // ~5ms so ECS' 10s healthCheck timeout has plenty of headroom.
     let argv: Vec<String> = std::env::args().collect();
     if argv.iter().any(|a| a == "--health-probe") {
-        let bind = std::env::var("MCP_MAP_BIND")
-            .unwrap_or_else(|_| "0.0.0.0:3001".to_string());
+        let bind = std::env::var("MCP_MAP_BIND").unwrap_or_else(|_| "0.0.0.0:3001".to_string());
         // Probe over loopback even when MCP_MAP_BIND is `0.0.0.0:N` —
         // a probe must always land on the same container. Extract the
         // port and dial 127.0.0.1:<port>.

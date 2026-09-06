@@ -31,15 +31,15 @@ use std::time::Duration;
 
 use axum::error_handling::HandleErrorLayer;
 use axum::extract::{Json, State};
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{BoxError, Router};
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use tower::ServiceBuilder;
+use serde_json::{json, Value};
 use tower::limit::ConcurrencyLimitLayer;
+use tower::ServiceBuilder;
 use tower_http::trace::TraceLayer;
 use tracing::{debug, info};
 
@@ -272,8 +272,12 @@ pub fn check_auth(state: &AppState, headers: &HeaderMap) -> Result<(), AuthError
         .map(|s| s.trim());
     match presented {
         Some(p) if constant_time_eq(p.as_bytes(), expected.as_bytes()) => Ok(()),
-        Some(_) => Err(AuthError { body: "invalid bearer token" }),
-        None => Err(AuthError { body: "missing bearer token" }),
+        Some(_) => Err(AuthError {
+            body: "invalid bearer token",
+        }),
+        None => Err(AuthError {
+            body: "missing bearer token",
+        }),
     }
 }
 
@@ -300,11 +304,7 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 /// match table without spinning up the Axum stack. `Ok` returns
 /// the `result` field of the JSON-RPC envelope; `Err` returns
 /// the `error` payload.
-pub fn dispatch_method(
-    method: &str,
-    params: &Value,
-    tenant_id: &str,
-) -> Result<Value, Value> {
+pub fn dispatch_method(method: &str, params: &Value, tenant_id: &str) -> Result<Value, Value> {
     match method {
         "initialize" => Ok(initialize_result()),
         "tools/list" => Ok(tools_list_result()),
@@ -460,10 +460,7 @@ pub fn tools_call(params: &Value, tenant_id: &str) -> Result<Value, Value> {
     match name {
         "show_location" => tool_show_location(&args, tenant_id),
         "find_nearby" => tool_find_nearby(&args, tenant_id),
-        other => Err(rpc_error(
-            -32602,
-            format!("unknown tool '{other}'"),
-        )),
+        other => Err(rpc_error(-32602, format!("unknown tool '{other}'"))),
     }
 }
 
@@ -525,8 +522,12 @@ pub struct FindNearbyArgs {
     pub radius_km: f64,
 }
 
-fn default_type() -> String { "any".to_string() }
-fn default_radius_km() -> f64 { 5.0 }
+fn default_type() -> String {
+    "any".to_string()
+}
+fn default_radius_km() -> f64 {
+    5.0
+}
 
 pub fn tool_find_nearby(args: &Value, tenant_id: &str) -> Result<Value, Value> {
     let parsed: FindNearbyArgs = serde_json::from_value(args.clone())
@@ -546,7 +547,11 @@ pub fn tool_find_nearby(args: &Value, tenant_id: &str) -> Result<Value, Value> {
         .filter(|p| parsed.r#type == "any" || p.poi_type == parsed.r#type)
         .filter_map(|p| {
             let d = haversine_km(parsed.lat, parsed.lng, p.lat, p.lng);
-            if d <= parsed.radius_km { Some((d, p)) } else { None }
+            if d <= parsed.radius_km {
+                Some((d, p))
+            } else {
+                None
+            }
         })
         .collect();
     hits.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -628,11 +633,11 @@ pub fn pick_view(hits: &[(f64, &Poi)], fallback_lat: f64, fallback_lng: f64) -> 
     let max_d = hits.iter().map(|(d, _)| *d).fold(0.0, f64::max);
     let zoom = match max_d {
         d if d > 100.0 => 5,
-        d if d > 30.0  => 7,
-        d if d > 10.0  => 9,
-        d if d > 3.0   => 11,
-        d if d > 1.0   => 13,
-        _              => 14,
+        d if d > 30.0 => 7,
+        d if d > 10.0 => 9,
+        d if d > 3.0 => 11,
+        d if d > 1.0 => 13,
+        _ => 14,
     };
     json!({"lat": mean_lat, "lng": mean_lng, "zoom": zoom})
 }
@@ -707,8 +712,11 @@ mod tests {
     #[test]
     fn pick_view_zoom_decreases_as_max_distance_grows() {
         let p = Poi {
-            name: "x".into(), poi_type: "park".into(),
-            lat: 0.0, lng: 0.0, country: None,
+            name: "x".into(),
+            poi_type: "park".into(),
+            lat: 0.0,
+            lng: 0.0,
+            country: None,
         };
         let hits_far = vec![(150.0, &p)];
         let hits_near = vec![(0.5, &p)];
@@ -719,8 +727,20 @@ mod tests {
 
     #[test]
     fn pick_view_centroid_matches_arithmetic_mean() {
-        let p1 = Poi { name: "a".into(), poi_type: "p".into(), lat: 10.0, lng: 20.0, country: None };
-        let p2 = Poi { name: "b".into(), poi_type: "p".into(), lat: 30.0, lng: 40.0, country: None };
+        let p1 = Poi {
+            name: "a".into(),
+            poi_type: "p".into(),
+            lat: 10.0,
+            lng: 20.0,
+            country: None,
+        };
+        let p2 = Poi {
+            name: "b".into(),
+            poi_type: "p".into(),
+            lat: 30.0,
+            lng: 40.0,
+            country: None,
+        };
         let hits = vec![(1.0, &p1), (1.0, &p2)];
         let v = pick_view(&hits, 0.0, 0.0);
         assert!((v["lat"].as_f64().unwrap() - 20.0).abs() < 1e-9);
@@ -729,14 +749,20 @@ mod tests {
 
     #[test]
     fn pick_view_zoom_buckets_full_table() {
-        let p = Poi { name: "x".into(), poi_type: "p".into(), lat: 0.0, lng: 0.0, country: None };
+        let p = Poi {
+            name: "x".into(),
+            poi_type: "p".into(),
+            lat: 0.0,
+            lng: 0.0,
+            country: None,
+        };
         let cases = [
             (200.0_f64, 5_i64),
-            (50.0,      7),
-            (15.0,      9),
-            (5.0,       11),
-            (2.0,       13),
-            (0.5,       14),
+            (50.0, 7),
+            (15.0, 9),
+            (5.0, 11),
+            (2.0, 13),
+            (0.5, 14),
         ];
         for (max_d, expected) in cases {
             let hits = vec![(max_d, &p)];
@@ -886,11 +912,7 @@ mod tests {
 
     #[test]
     fn show_location_zoom_default_is_13() {
-        let r = tool_show_location(
-            &json!({"name": "x", "lat": 0.0, "lng": 0.0}),
-            "ten",
-        )
-        .unwrap();
+        let r = tool_show_location(&json!({"name": "x", "lat": 0.0, "lng": 0.0}), "ten").unwrap();
         assert_eq!(r["structuredContent"]["view"]["zoom"], 13);
     }
 
@@ -917,22 +939,16 @@ mod tests {
 
     #[test]
     fn show_location_rejects_lat_out_of_range() {
-        let err = tool_show_location(
-            &json!({"name": "x", "lat": 91.0, "lng": 0.0}),
-            "ten",
-        )
-        .unwrap_err();
+        let err =
+            tool_show_location(&json!({"name": "x", "lat": 91.0, "lng": 0.0}), "ten").unwrap_err();
         assert_eq!(err["code"], -32602);
         assert!(err["message"].as_str().unwrap().contains("lat"));
     }
 
     #[test]
     fn show_location_rejects_lng_out_of_range() {
-        let err = tool_show_location(
-            &json!({"name": "x", "lat": 0.0, "lng": 200.0}),
-            "ten",
-        )
-        .unwrap_err();
+        let err =
+            tool_show_location(&json!({"name": "x", "lat": 0.0, "lng": 200.0}), "ten").unwrap_err();
         assert_eq!(err["code"], -32602);
         assert!(err["message"].as_str().unwrap().contains("lng"));
     }
@@ -1007,11 +1023,8 @@ mod tests {
         // Globe-spanning radius pulls in far more than 50 POIs from
         // the bundled dataset (21 today, but the cap is 50 for forward
         // safety against larger datasets).
-        let r = tool_find_nearby(
-            &json!({"lat": 0.0, "lng": 0.0, "radius_km": 5000.0}),
-            "ten",
-        )
-        .unwrap();
+        let r =
+            tool_find_nearby(&json!({"lat": 0.0, "lng": 0.0, "radius_km": 5000.0}), "ten").unwrap();
         let markers = r["structuredContent"]["markers"].as_array().unwrap();
         assert!(markers.len() <= 50);
     }
@@ -1035,31 +1048,20 @@ mod tests {
 
     #[test]
     fn find_nearby_rejects_lat_out_of_range() {
-        let err = tool_find_nearby(
-            &json!({"lat": 91.0, "lng": 0.0}),
-            "ten",
-        )
-        .unwrap_err();
+        let err = tool_find_nearby(&json!({"lat": 91.0, "lng": 0.0}), "ten").unwrap_err();
         assert_eq!(err["code"], -32602);
     }
 
     #[test]
     fn find_nearby_rejects_lng_out_of_range() {
-        let err = tool_find_nearby(
-            &json!({"lat": 0.0, "lng": 200.0}),
-            "ten",
-        )
-        .unwrap_err();
+        let err = tool_find_nearby(&json!({"lat": 0.0, "lng": 200.0}), "ten").unwrap_err();
         assert_eq!(err["code"], -32602);
     }
 
     #[test]
     fn find_nearby_rejects_radius_below_min() {
-        let err = tool_find_nearby(
-            &json!({"lat": 0.0, "lng": 0.0, "radius_km": 0.0}),
-            "ten",
-        )
-        .unwrap_err();
+        let err = tool_find_nearby(&json!({"lat": 0.0, "lng": 0.0, "radius_km": 0.0}), "ten")
+            .unwrap_err();
         assert_eq!(err["code"], -32602);
     }
 
@@ -1077,11 +1079,7 @@ mod tests {
     fn find_nearby_default_type_and_radius_apply() {
         // Omit `type` and `radius_km` and we should still get a valid
         // result (defaults: type=any, radius=5).
-        let r = tool_find_nearby(
-            &json!({"lat": 48.8566, "lng": 2.3522}),
-            "ten",
-        )
-        .unwrap();
+        let r = tool_find_nearby(&json!({"lat": 48.8566, "lng": 2.3522}), "ten").unwrap();
         assert_eq!(r["structuredContent"]["filter_type"], "any");
         assert_eq!(r["structuredContent"]["radius_km"], 5.0);
     }
@@ -1110,11 +1108,7 @@ mod tests {
 
     #[test]
     fn tools_call_unknown_tool_returns_invalid_params() {
-        let err = tools_call(
-            &json!({"name": "drop_tables", "arguments": {}}),
-            "ten",
-        )
-        .unwrap_err();
+        let err = tools_call(&json!({"name": "drop_tables", "arguments": {}}), "ten").unwrap_err();
         assert_eq!(err["code"], -32602);
     }
 
@@ -1144,34 +1138,44 @@ mod tests {
 
     #[test]
     fn auth_passes_when_no_secret_configured() {
-        let s = AppState { shared_secret: None };
+        let s = AppState {
+            shared_secret: None,
+        };
         assert!(check_auth(&s, &hdrs(None)).is_ok());
         assert!(check_auth(&s, &hdrs(Some("Bearer whatever"))).is_ok());
     }
 
     #[test]
     fn auth_passes_when_bearer_matches() {
-        let s = AppState { shared_secret: Some("topsecret".into()) };
+        let s = AppState {
+            shared_secret: Some("topsecret".into()),
+        };
         assert!(check_auth(&s, &hdrs(Some("Bearer topsecret"))).is_ok());
     }
 
     #[test]
     fn auth_fails_when_bearer_missing() {
-        let s = AppState { shared_secret: Some("topsecret".into()) };
+        let s = AppState {
+            shared_secret: Some("topsecret".into()),
+        };
         let err = check_auth(&s, &hdrs(None)).unwrap_err();
         assert_eq!(err.body, "missing bearer token");
     }
 
     #[test]
     fn auth_fails_when_bearer_wrong() {
-        let s = AppState { shared_secret: Some("topsecret".into()) };
+        let s = AppState {
+            shared_secret: Some("topsecret".into()),
+        };
         let err = check_auth(&s, &hdrs(Some("Bearer nope"))).unwrap_err();
         assert_eq!(err.body, "invalid bearer token");
     }
 
     #[test]
     fn auth_fails_when_scheme_not_bearer() {
-        let s = AppState { shared_secret: Some("topsecret".into()) };
+        let s = AppState {
+            shared_secret: Some("topsecret".into()),
+        };
         let err = check_auth(&s, &hdrs(Some("Basic dXNlcjpwYXNz"))).unwrap_err();
         assert_eq!(err.body, "missing bearer token");
     }
@@ -1180,7 +1184,9 @@ mod tests {
     fn auth_trims_whitespace_around_bearer_token() {
         // Some HTTP clients add stray whitespace; we trim before
         // constant-time comparing.
-        let s = AppState { shared_secret: Some("topsecret".into()) };
+        let s = AppState {
+            shared_secret: Some("topsecret".into()),
+        };
         assert!(check_auth(&s, &hdrs(Some("Bearer topsecret  "))).is_ok());
     }
 
@@ -1191,15 +1197,27 @@ mod tests {
         // If the `ui-dist/mcp-app.html` placeholder ever shrinks to
         // nothing, the binary still compiles but ships a useless app.
         // Pin a sane lower bound.
-        assert!(UI_HTML.len() > 32, "UI bundle too small: {} bytes", UI_HTML.len());
+        assert!(
+            UI_HTML.len() > 32,
+            "UI bundle too small: {} bytes",
+            UI_HTML.len()
+        );
     }
 
     #[test]
     fn bundled_pois_dataset_loads_with_expected_shape() {
         assert!(!POIS.is_empty(), "POI dataset must not be empty");
         for p in POIS.iter() {
-            assert!((-90.0..=90.0).contains(&p.lat), "{}: lat out of range", p.name);
-            assert!((-180.0..=180.0).contains(&p.lng), "{}: lng out of range", p.name);
+            assert!(
+                (-90.0..=90.0).contains(&p.lat),
+                "{}: lat out of range",
+                p.name
+            );
+            assert!(
+                (-180.0..=180.0).contains(&p.lng),
+                "{}: lng out of range",
+                p.name
+            );
             assert!(!p.name.is_empty(), "POI with empty name");
             assert!(!p.poi_type.is_empty(), "{}: empty type", p.name);
         }
@@ -1223,7 +1241,10 @@ mod tests {
         let templates = result["resourceTemplates"]
             .as_array()
             .expect("resourceTemplates must be array");
-        assert!(templates.is_empty(), "templates list must be empty: {result}");
+        assert!(
+            templates.is_empty(),
+            "templates list must be empty: {result}"
+        );
     }
 
     #[test]
