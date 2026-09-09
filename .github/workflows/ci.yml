@@ -149,3 +149,19 @@ jobs:
 
       - name: cargo fmt --check
         run: cargo fmt --all -- --check
+
+  # ===========================================================================
+  # Dependency audit
+  # ===========================================================================
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: cargo audit (RustSec advisories)
+        # Fails on any advisory with a known fix; unmaintained/informational
+        # warnings are reported, not fatal.
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit
