@@ -95,7 +95,7 @@ checksum = "c4512299f36f043ab09a583e57bceb5a5aab7a73db1805848e8fef3c9e8c78b3"
 
 [[package]]
 name = "brutor-mcp-app-map"
-version = "0.10.90"
+version = "0.10.91"
 dependencies = [
  "axum",
  "http-body-util",
