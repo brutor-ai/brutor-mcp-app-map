@@ -1,6 +1,6 @@
 {
   "name": "brutor-mcp-app-map-ui",
-  "version": "0.10.91",
+  "version": "0.10.92",
   "type": "module",
   "private": true,
   "description": "Bundled UI for the Brutor Map MCP App. Output is a single self-contained HTML file consumed by the Rust server via include_str!.",
