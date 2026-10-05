@@ -28,10 +28,26 @@ inline as an interactive map iframe:
 | `show_location` | `{name, lat, lng, zoom?}` | Pans the map to a single point and drops a marker. |
 | `find_nearby` | `{lat, lng, type?, radius_km?}` | Returns POIs within radius from the bundled demo dataset. Renders all hits as markers; user can click each to drill in. |
 
-The bundled UI uses Leaflet + OpenStreetMap tiles. No external script
-fetches at runtime — `vite-plugin-singlefile` inlines all JS/CSS and
-Leaflet's marker icon images as data URLs. The only outbound call the
-iframe makes is for OSM tile PNGs, whitelisted via `_meta.ui.csp`.
+The bundled UI uses Leaflet with CARTO's Voyager basemap (OSM-derived;
+OpenStreetMap's own tile servers refuse the sandboxed iframe, which sends
+no Referer). No external script fetches at runtime — `vite-plugin-singlefile`
+inlines all JS/CSS and Leaflet's marker icon images as data URLs. The only
+outbound call the iframe makes is for tile PNGs, whitelisted via `_meta.ui.csp`.
+
+**Tile API key (required since August 2026).** CARTO now answers keyless
+tile requests with a watermark tile reading "API KEY REQUIRED", so without
+a key the map renders grey. Register a free key at
+<https://carto.com/basemaps/apikey> (5M requests/month non-commercial, 1M
+commercial; keep the OpenStreetMap and CARTO attribution, which the app
+shows) and set it on the server:
+
+```
+MCP_MAP_CARTO_API_KEY=<your key>
+```
+
+The server fills the key into the bundle's `<meta name="brutor-tile-key">`
+each time the UI resource is read; the browser appends `?key=` to every
+tile URL. Unset, the server logs a warning at startup.
 
 The bundled UI also implements the host-bridge postMessage protocol
 (`ui/initialize`, `ui/toolResult`, `ui/tools/call`) — clicking a marker

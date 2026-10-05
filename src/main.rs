@@ -62,7 +62,19 @@ async fn main() {
         );
     }
 
-    let state = AppState { shared_secret };
+    let tile_key = std::env::var("MCP_MAP_CARTO_API_KEY")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if tile_key.is_none() {
+        warn!(
+            "MCP_MAP_CARTO_API_KEY not set; CARTO serves keyless basemap tiles as an \
+             \"API KEY REQUIRED\" watermark, so the map will render without map data. \
+             Register a free key at https://carto.com/basemaps/apikey and set it."
+        );
+    }
+
+    let state = AppState { shared_secret, tile_key };
     let cfg = AppConfig {
         max_concurrency,
         request_timeout: Duration::from_secs(request_timeout),

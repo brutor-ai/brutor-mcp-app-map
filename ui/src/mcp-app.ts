@@ -45,6 +45,8 @@ import {
     createHostBridge,
     dispatchToolResult,
     nextRpcId,
+    readTileKey,
+    tileUrl,
     type FindNearbyPayload,
     type HostMessage,
     type ShowLocationPayload,
@@ -63,7 +65,8 @@ const map = L.map(mapEl, {
     attributionControl: true,
 }).setView([20, 0], 2);
 
-// Tile source: CARTO Voyager (free, OSM-derived, no Referer required).
+// Tile source: CARTO Voyager (OSM-derived, no Referer required; an API
+// key since August 2026, injected by the server — see protocol.ts).
 //
 // Why not the canonical OSM tiles? OpenStreetMap's volunteer tile
 // servers enforce a Referer-presence rule per
@@ -79,7 +82,11 @@ const map = L.map(mapEl, {
 // `https://{s}.basemaps.cartocdn.com/voyager/...` (without it) returns
 // 404. The `light_all` and `dark_all` styles do NOT need the prefix,
 // which is why people sometimes confuse the two URL shapes.
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+const tileKey = readTileKey(document);
+if (!tileKey) {
+    console.warn("[brutor-map] no tile key: CARTO serves keyless tiles as a watermark; set MCP_MAP_CARTO_API_KEY on the map server");
+}
+L.tileLayer(tileUrl(tileKey), {
     maxZoom: 19,
     subdomains: "abcd",
     attribution:

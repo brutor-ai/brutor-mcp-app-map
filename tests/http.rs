@@ -23,6 +23,7 @@ fn open_app() -> axum::Router {
     build_app(
         AppState {
             shared_secret: None,
+            tile_key: None,
         },
         AppConfig::default(),
     )
@@ -32,6 +33,7 @@ fn auth_app(secret: &str) -> axum::Router {
     build_app(
         AppState {
             shared_secret: Some(secret.into()),
+            tile_key: None,
         },
         AppConfig::default(),
     )

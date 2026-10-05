@@ -22,6 +22,10 @@ import {
     dispatchToolResult,
     escapeHtml,
     nextRpcId,
+    readTileKey,
+    tileUrl,
+    TILE_KEY_SENTINEL,
+    TILE_URL_BASE,
     type FindNearbyPayload,
     type HostMessage,
     type ShowLocationPayload,
@@ -663,5 +667,39 @@ describe("createHostBridge — updateContext", () => {
         b.updateContext({ role: "assistant", content: "a" });
         expect(send.mock.calls[0][0].role).toBe("user");
         expect(send.mock.calls[1][0].role).toBe("assistant");
+    });
+});
+
+// ─────────────────────────────────────────────────────────────────────
+// Tiles: the key the server injects must reach every tile URL. Without
+// it CARTO returns an "API KEY REQUIRED" watermark instead of map data.
+// ─────────────────────────────────────────────────────────────────────
+
+describe("tileUrl", () => {
+    it("appends the key as a query parameter", () => {
+        expect(tileUrl("abc123")).toBe(`${TILE_URL_BASE}?key=abc123`);
+    });
+    it("keeps Leaflet's {s}/{z}/{x}/{y}{r} placeholders intact", () => {
+        for (const ph of ["{s}", "{z}", "{x}", "{y}", "{r}"]) expect(tileUrl("k")).toContain(ph);
+    });
+    it("treats a missing, blank or unreplaced sentinel key as no key", () => {
+        for (const k of [null, undefined, "", "   ", TILE_KEY_SENTINEL]) expect(tileUrl(k)).toBe(TILE_URL_BASE);
+    });
+    it("URL-encodes an odd key rather than emitting it raw", () => {
+        expect(tileUrl("a b&c")).toBe(`${TILE_URL_BASE}?key=a%20b%26c`);
+    });
+});
+
+describe("readTileKey", () => {
+    const doc = (content: string | null) => ({
+        querySelector: () => (content === null ? null : ({ content } as HTMLMetaElement)),
+    });
+    it("reads the injected key", () => {
+        expect(readTileKey(doc(" k9 "))).toBe("k9");
+    });
+    it("returns null for an empty, sentinel or missing meta", () => {
+        expect(readTileKey(doc(""))).toBeNull();
+        expect(readTileKey(doc(TILE_KEY_SENTINEL))).toBeNull();
+        expect(readTileKey(doc(null))).toBeNull();
     });
 });

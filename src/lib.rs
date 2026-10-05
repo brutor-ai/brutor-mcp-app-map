@@ -87,6 +87,32 @@ pub struct AppState {
     /// auth (fine for local docker-compose; the SaaS deploy injects
     /// this from Secrets Manager).
     pub shared_secret: Option<String>,
+    /// CARTO basemap API key, injected into the UI bundle when it is
+    /// served. Since late August 2026 CARTO's basemap CDN answers keyless
+    /// tile requests with a watermark tile reading "API KEY REQUIRED"
+    /// instead of map data, so without a key the map renders grey.
+    /// A free key covers the trial's usage; see README.
+    pub tile_key: Option<String>,
+}
+
+/// Placeholder in the built UI bundle (`ui/mcp-app.html`, a `<meta>`
+/// content attribute) that `resources_read` replaces with the tile key.
+pub const TILE_KEY_SENTINEL: &str = "__MCP_MAP_TILE_KEY__";
+
+/// The UI bundle with the tile key filled in (or the placeholder
+/// removed). The key is HTML-attribute-escaped; CARTO keys are
+/// alphanumeric, but a misconfigured value must not break out of the
+/// attribute.
+pub fn ui_html_with_tile_key(tile_key: Option<&str>) -> String {
+    let escaped = tile_key
+        .map(|k| {
+            k.replace('&', "&amp;")
+                .replace('"', "&quot;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;")
+        })
+        .unwrap_or_default();
+    UI_HTML.replace(TILE_KEY_SENTINEL, &escaped)
 }
 
 /// Tunables for the constructed Router. Defaults match the
@@ -220,7 +246,7 @@ pub async fn mcp_handler(
         "mcp request",
     );
 
-    let result = dispatch_method(&req.method, &req.params, tenant_id);
+    let result = dispatch_method(&req.method, &req.params, tenant_id, state.tile_key.as_deref());
 
     let response = match result {
         Ok(value) => json!({
@@ -304,13 +330,18 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 /// match table without spinning up the Axum stack. `Ok` returns
 /// the `result` field of the JSON-RPC envelope; `Err` returns
 /// the `error` payload.
-pub fn dispatch_method(method: &str, params: &Value, tenant_id: &str) -> Result<Value, Value> {
+pub fn dispatch_method(
+    method: &str,
+    params: &Value,
+    tenant_id: &str,
+    tile_key: Option<&str>,
+) -> Result<Value, Value> {
     match method {
         "initialize" => Ok(initialize_result()),
         "tools/list" => Ok(tools_list_result()),
         "tools/call" => tools_call(params, tenant_id),
         "resources/list" => Ok(resources_list_result()),
-        "resources/read" => resources_read(params),
+        "resources/read" => resources_read(params, tile_key),
         // Empty-list responses for capability-discovery methods we
         // don't actually use. Returning `-32601` produced noisy
         // `Failed to load prompts` / `Failed to load resource
@@ -434,7 +465,7 @@ pub fn resources_list_result() -> Value {
     })
 }
 
-pub fn resources_read(params: &Value) -> Result<Value, Value> {
+pub fn resources_read(params: &Value, tile_key: Option<&str>) -> Result<Value, Value> {
     let uri = params.get("uri").and_then(|v| v.as_str()).unwrap_or("");
     if uri != RESOURCE_URI {
         return Err(rpc_error(-32602, format!("unknown resource uri '{uri}'")));
@@ -444,7 +475,7 @@ pub fn resources_read(params: &Value) -> Result<Value, Value> {
             {
                 "uri": RESOURCE_URI,
                 "mimeType": MCP_APP_MIME_TYPE,
-                "text": UI_HTML,
+                "text": ui_html_with_tile_key(tile_key),
             }
         ]
     }))
@@ -869,26 +900,26 @@ mod tests {
     #[test]
     fn resources_read_happy_path_returns_html() {
         let p = json!({"uri": RESOURCE_URI});
-        let v = resources_read(&p).unwrap();
+        let v = resources_read(&p, None).unwrap();
         let c = &v["contents"][0];
         assert_eq!(c["uri"], RESOURCE_URI);
         assert_eq!(c["mimeType"], MCP_APP_MIME_TYPE);
         let text = c["text"].as_str().unwrap();
-        assert_eq!(text, UI_HTML);
+        assert_eq!(text, ui_html_with_tile_key(None));
         assert!(!text.is_empty(), "UI_HTML must not be empty");
     }
 
     #[test]
     fn resources_read_unknown_uri_returns_invalid_params() {
         let p = json!({"uri": "ui://something/else.html"});
-        let err = resources_read(&p).unwrap_err();
+        let err = resources_read(&p, None).unwrap_err();
         assert_eq!(err["code"], -32602);
     }
 
     #[test]
     fn resources_read_missing_uri_returns_invalid_params() {
         let p = json!({});
-        let err = resources_read(&p).unwrap_err();
+        let err = resources_read(&p, None).unwrap_err();
         assert_eq!(err["code"], -32602);
     }
 
@@ -1140,6 +1171,7 @@ mod tests {
     fn auth_passes_when_no_secret_configured() {
         let s = AppState {
             shared_secret: None,
+            tile_key: None,
         };
         assert!(check_auth(&s, &hdrs(None)).is_ok());
         assert!(check_auth(&s, &hdrs(Some("Bearer whatever"))).is_ok());
@@ -1149,6 +1181,7 @@ mod tests {
     fn auth_passes_when_bearer_matches() {
         let s = AppState {
             shared_secret: Some("topsecret".into()),
+            tile_key: None,
         };
         assert!(check_auth(&s, &hdrs(Some("Bearer topsecret"))).is_ok());
     }
@@ -1157,6 +1190,7 @@ mod tests {
     fn auth_fails_when_bearer_missing() {
         let s = AppState {
             shared_secret: Some("topsecret".into()),
+            tile_key: None,
         };
         let err = check_auth(&s, &hdrs(None)).unwrap_err();
         assert_eq!(err.body, "missing bearer token");
@@ -1166,6 +1200,7 @@ mod tests {
     fn auth_fails_when_bearer_wrong() {
         let s = AppState {
             shared_secret: Some("topsecret".into()),
+            tile_key: None,
         };
         let err = check_auth(&s, &hdrs(Some("Bearer nope"))).unwrap_err();
         assert_eq!(err.body, "invalid bearer token");
@@ -1175,6 +1210,7 @@ mod tests {
     fn auth_fails_when_scheme_not_bearer() {
         let s = AppState {
             shared_secret: Some("topsecret".into()),
+            tile_key: None,
         };
         let err = check_auth(&s, &hdrs(Some("Basic dXNlcjpwYXNz"))).unwrap_err();
         assert_eq!(err.body, "missing bearer token");
@@ -1186,11 +1222,57 @@ mod tests {
         // constant-time comparing.
         let s = AppState {
             shared_secret: Some("topsecret".into()),
+            tile_key: None,
         };
         assert!(check_auth(&s, &hdrs(Some("Bearer topsecret  "))).is_ok());
     }
 
     // ── Compile-time invariants ─────────────────────────────────────
+
+    // ── The tile key ────────────────────────────────────────────────
+    //
+    // CARTO started watermarking keyless tiles in August 2026 and the
+    // map went grey. The key reaches the browser through the served
+    // bundle; these pin the whole path from the sentinel to the HTML.
+
+    #[test]
+    fn ui_bundle_carries_the_tile_key_sentinel_exactly_once() {
+        assert_eq!(
+            UI_HTML.matches(TILE_KEY_SENTINEL).count(),
+            1,
+            "ui/mcp-app.html must carry one <meta name=\"brutor-tile-key\"> placeholder; rebuild ui-dist after editing the UI"
+        );
+    }
+
+    #[test]
+    fn served_bundle_has_the_key_and_no_sentinel() {
+        let html = ui_html_with_tile_key(Some("abc123"));
+        assert!(html.contains("content=\"abc123\""), "key not injected");
+        assert!(!html.contains(TILE_KEY_SENTINEL));
+    }
+
+    #[test]
+    fn served_bundle_without_a_key_has_an_empty_placeholder() {
+        let html = ui_html_with_tile_key(None);
+        assert!(!html.contains(TILE_KEY_SENTINEL));
+        assert!(html.contains("name=\"brutor-tile-key\" content=\"\""));
+    }
+
+    #[test]
+    fn tile_key_cannot_break_out_of_the_attribute() {
+        let html = ui_html_with_tile_key(Some("x\"><script>alert(1)</script>"));
+        assert!(!html.contains("<script>alert(1)</script>"));
+        assert!(html.contains("x&quot;&gt;&lt;script&gt;"));
+    }
+
+    #[test]
+    fn resources_read_injects_the_state_tile_key() {
+        let p = json!({ "uri": RESOURCE_URI });
+        let v = dispatch_method("resources/read", &p, "default", Some("k9")).unwrap();
+        let text = v["contents"][0]["text"].as_str().unwrap();
+        assert!(text.contains("content=\"k9\""));
+        assert!(!text.contains(TILE_KEY_SENTINEL));
+    }
 
     #[test]
     fn ui_html_is_embedded_and_nonempty() {
@@ -1228,7 +1310,7 @@ mod tests {
 
     #[test]
     fn dispatch_prompts_list_returns_empty_list() {
-        let result = dispatch_method("prompts/list", &json!({}), "default")
+        let result = dispatch_method("prompts/list", &json!({}), "default", None)
             .expect("prompts/list must succeed");
         let prompts = result["prompts"].as_array().expect("prompts must be array");
         assert!(prompts.is_empty(), "prompts list must be empty: {result}");
@@ -1236,7 +1318,7 @@ mod tests {
 
     #[test]
     fn dispatch_resources_templates_list_returns_empty_list() {
-        let result = dispatch_method("resources/templates/list", &json!({}), "default")
+        let result = dispatch_method("resources/templates/list", &json!({}), "default", None)
             .expect("resources/templates/list must succeed");
         let templates = result["resourceTemplates"]
             .as_array()
@@ -1253,7 +1335,7 @@ mod tests {
         // unknown methods must still get the standard JSON-RPC
         // method-not-found code so misbehaving clients show up
         // in the proxy logs rather than silently succeeding.
-        let err = dispatch_method("does-not-exist", &json!({}), "default")
+        let err = dispatch_method("does-not-exist", &json!({}), "default", None)
             .expect_err("unknown method must return Err");
         assert_eq!(err["code"], -32601);
     }
@@ -1265,7 +1347,7 @@ mod tests {
         // implements.
         for m in ["initialize", "tools/list", "resources/list", "ping"] {
             assert!(
-                dispatch_method(m, &json!({}), "default").is_ok(),
+                dispatch_method(m, &json!({}), "default", None).is_ok(),
                 "method {m} must dispatch",
             );
         }

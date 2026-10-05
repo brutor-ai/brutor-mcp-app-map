@@ -84,6 +84,42 @@ export interface HostMessage {
 /** Escape the five characters HTML treats specially in attribute or
  * text contexts. Order matters: `&` MUST come first so we don't
  * double-encode the entities we just produced. */
+// ─────────────────────────────────────────────────────────────────────
+// Tiles
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * CARTO Voyager, the basemap the app has always used (OSM's own tile
+ * servers refuse the sandboxed iframe, which sends no Referer). Since
+ * August 2026 CARTO requires an API key on every tile URL and answers
+ * keyless requests with a watermark tile. The server fills the key into
+ * `<meta name="brutor-tile-key">` when it serves the bundle.
+ */
+export const TILE_URL_BASE =
+    "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png";
+
+/**
+ * The placeholder the server replaces; seen only in an unserved bundle.
+ * Assembled at runtime so the inlined script does not carry the literal:
+ * the server replaces every occurrence in the served HTML, and a literal
+ * here would become the key itself, making `readTileKey` reject it.
+ */
+export const TILE_KEY_SENTINEL = ["__MCP_MAP_", "TILE_KEY__"].join("");
+
+/** The tile URL template for Leaflet, with `?key=` when a key is set. */
+export function tileUrl(key: string | null | undefined): string {
+    const k = (key ?? "").trim();
+    if (!k || k === TILE_KEY_SENTINEL) return TILE_URL_BASE;
+    return `${TILE_URL_BASE}?key=${encodeURIComponent(k)}`;
+}
+
+/** The key the server injected, or null. */
+export function readTileKey(doc: Pick<Document, "querySelector">): string | null {
+    const meta = doc.querySelector('meta[name="brutor-tile-key"]') as HTMLMetaElement | null;
+    const v = meta?.content?.trim() ?? "";
+    return v && v !== TILE_KEY_SENTINEL ? v : null;
+}
+
 export function escapeHtml(s: string): string {
     return s
         .replace(/&/g, "&amp;")
