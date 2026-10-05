@@ -15,10 +15,18 @@ name: CI
 
 on:
   push:
+    branches:
+      - main
+      - develop
   pull_request:
     branches:
       - main
       - develop
+
+# One run per ref at a time (CI cost policy 2026-10-05). A newer push cancels the superseded run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -29,6 +37,7 @@ jobs:
   # Bundle UI: npm install, vitest run, vite build
   # ===========================================================================
   bundle:
+    timeout-minutes: 30
     name: Bundle UI
     runs-on: ubuntu-latest
 
@@ -71,6 +80,7 @@ jobs:
   # Server: cargo test (lib + integration)
   # ===========================================================================
   test:
+    timeout-minutes: 45
     name: Tests
     runs-on: ubuntu-latest
     needs: bundle
@@ -106,6 +116,7 @@ jobs:
   # Clippy
   # ===========================================================================
   clippy:
+    timeout-minutes: 30
     name: Clippy
     runs-on: ubuntu-latest
     needs: bundle
@@ -135,6 +146,7 @@ jobs:
   # Rustfmt
   # ===========================================================================
   fmt:
+    timeout-minutes: 30
     name: Format
     runs-on: ubuntu-latest
 
@@ -154,6 +166,7 @@ jobs:
   # Dependency audit
   # ===========================================================================
   audit:
+    timeout-minutes: 30
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:

@@ -246,7 +246,12 @@ pub async fn mcp_handler(
         "mcp request",
     );
 
-    let result = dispatch_method(&req.method, &req.params, tenant_id, state.tile_key.as_deref());
+    let result = dispatch_method(
+        &req.method,
+        &req.params,
+        tenant_id,
+        state.tile_key.as_deref(),
+    );
 
     let response = match result {
         Ok(value) => json!({

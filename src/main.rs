@@ -74,7 +74,10 @@ async fn main() {
         );
     }
 
-    let state = AppState { shared_secret, tile_key };
+    let state = AppState {
+        shared_secret,
+        tile_key,
+    };
     let cfg = AppConfig {
         max_concurrency,
         request_timeout: Duration::from_secs(request_timeout),

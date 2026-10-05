@@ -18,9 +18,6 @@ name: Build and Publish Docker Image
 
 on:
   push:
-    branches:
-      - main
-      - develop
     tags:
       - 'v*'  # Triggers on version tags like v0.1.0, v1.0.0, etc.
   pull_request:
@@ -28,6 +25,11 @@ on:
       - main
       - develop
   workflow_dispatch:
+
+# One run per ref at a time (CI cost policy 2026-10-05). Image publishes queue, never cancel mid-push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -38,6 +40,7 @@ jobs:
   # Build per-platform images in parallel using native runners
   # ===========================================================================
   build:
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -144,6 +147,7 @@ jobs:
   # Merge platform digests into a single multi-platform manifest
   # ===========================================================================
   merge:
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     if: github.event_name != 'pull_request'
     needs: build
@@ -187,8 +191,8 @@ jobs:
             type=semver,pattern={{major}}
             # Tag with branch + sha (main-abc1234)
             type=sha,prefix={{branch}}-,enable=${{ !startsWith(github.ref, 'refs/tags/') }}
-            # Always tag 'latest' on main branch
-            type=raw,value=latest,enable={{is_default_branch}}
+            # 'latest' follows the newest release tag (images build on tags only)
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Create manifest list and push
         working-directory: /tmp/digests
@@ -224,6 +228,7 @@ jobs:
   # Security Scan (Trivy — logs & artifacts only, doesn't block)
   # ===========================================================================
   security-scan:
+    timeout-minutes: 60
     runs-on: ubuntu-latest
     needs: merge
     if: github.event_name != 'pull_request'
@@ -251,7 +256,7 @@ jobs:
           tags: |
             type=ref,event=branch
             type=semver,pattern={{version}}
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       - name: Get primary image tag
         id: get-tag
