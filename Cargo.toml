@@ -1,6 +1,6 @@
 [package]
 name = "brutor-mcp-app-map"
-version = "0.11.23"
+version = "0.11.24"
 edition = "2021"
 rust-version = "1.78"
 description = "Brutor MCP server with an MCP-Apps Leaflet map UI. Stateless, multi-tenant, single Docker image. Deployable in the trial download bundle, the dev docker-compose, and the SaaS trial on ECS."
