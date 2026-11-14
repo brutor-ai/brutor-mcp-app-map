@@ -89,10 +89,9 @@ export interface HostMessage {
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * CARTO Voyager, the basemap the app has always used (OSM's own tile
- * servers refuse the sandboxed iframe, which sends no Referer). Since
- * August 2026 CARTO requires an API key on every tile URL and answers
- * keyless requests with a watermark tile. The server fills the key into
+ * CARTO Voyager, the app's basemap (OSM's own tile servers refuse the
+ * sandboxed iframe, which sends no Referer). CARTO requires an API key
+ * on every tile URL and answers keyless requests with a watermark tile. The server fills the key into
  * `<meta name="brutor-tile-key">` when it serves the bundle.
  */
 export const TILE_URL_BASE =

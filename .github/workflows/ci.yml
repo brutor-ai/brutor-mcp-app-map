@@ -23,7 +23,7 @@ on:
       - main
       - develop
 
-# One run per ref at a time (CI cost policy 2026-10-05). A newer push cancels the superseded run.
+# One run per ref at a time. A newer push cancels the superseded run.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

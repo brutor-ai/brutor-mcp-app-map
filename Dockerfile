@@ -21,10 +21,9 @@ RUN cd ui && npm run build
 # Stage 1 produced. We pull the UI bundle into the workspace before
 # `cargo build --release` so the embed succeeds.
 #
-# Pinning the Rust base to >= 1.85 because some transitive deps now
-# ship with `edition = "2024"` (cargo's stable edition2024 landed in
-# 1.85). Older toolchains fail at `cargo fetch` parsing those
-# manifests. `rust:1` would also work — pinning a specific minor
+# Pinning the Rust base to >= 1.85 because some transitive deps
+# ship with `edition = "2024"` (stable in cargo from 1.85). Older
+# toolchains fail at `cargo fetch` parsing those manifests. `rust:1` would also work — pinning a specific minor
 # keeps the image deterministic across rebuilds.
 # ──────────────────────────────────────────────────────────────────────
 FROM rust:1.85-alpine AS server-build
@@ -34,9 +33,8 @@ WORKDIR /app
 # resolves to the same set of crate versions every developer has
 # committed. Without the lockfile copy, --locked errors out and the
 # `|| cargo fetch` fallback regenerates against bleeding-edge crates,
-# which has bitten us when transitive deps started requiring
-# rust-version > our base image (most recently
-# wit-bindgen-rust-macro pulling in edition2024).
+# whose transitive deps may require a rust-version newer than the base
+# image (for example wit-bindgen-rust-macro pulling in edition2024).
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY data ./data

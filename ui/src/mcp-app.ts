@@ -65,8 +65,8 @@ const map = L.map(mapEl, {
     attributionControl: true,
 }).setView([20, 0], 2);
 
-// Tile source: CARTO Voyager (OSM-derived, no Referer required; an API
-// key since August 2026, injected by the server — see protocol.ts).
+// Tile source: CARTO Voyager (OSM-derived, no Referer required; needs an
+// API key, injected by the server — see protocol.ts).
 //
 // Why not the canonical OSM tiles? OpenStreetMap's volunteer tile
 // servers enforce a Referer-presence rule per

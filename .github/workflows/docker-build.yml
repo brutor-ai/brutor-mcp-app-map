@@ -26,7 +26,7 @@ on:
       - develop
   workflow_dispatch:
 
-# One run per ref at a time (CI cost policy 2026-10-05). Image publishes queue, never cancel mid-push.
+# One run per ref at a time. Image publishes queue, never cancel mid-push.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false

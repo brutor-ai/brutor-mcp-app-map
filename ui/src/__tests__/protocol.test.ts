@@ -487,7 +487,7 @@ describe("createHostBridge — callServerTool", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// createHostBridge — openLink + log (Phase 2 completion)
+// createHostBridge — openLink + log
 // ─────────────────────────────────────────────────────────────────────
 
 describe("createHostBridge — openLink", () => {
@@ -612,7 +612,7 @@ describe("createHostBridge — log", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────
-// createHostBridge — setTitle + updateContext (Phase 3 helpers)
+// createHostBridge — setTitle + updateContext
 // ─────────────────────────────────────────────────────────────────────
 
 describe("createHostBridge — setTitle", () => {

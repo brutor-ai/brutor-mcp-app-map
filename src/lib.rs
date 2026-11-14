@@ -88,7 +88,7 @@ pub struct AppState {
     /// this from Secrets Manager).
     pub shared_secret: Option<String>,
     /// CARTO basemap API key, injected into the UI bundle when it is
-    /// served. Since late August 2026 CARTO's basemap CDN answers keyless
+    /// served. CARTO's basemap CDN answers keyless
     /// tile requests with a watermark tile reading "API KEY REQUIRED"
     /// instead of map data, so without a key the map renders grey.
     /// A free key covers the trial's usage; see README.
@@ -848,10 +848,10 @@ mod tests {
         assert!(!v["serverInfo"]["version"].as_str().unwrap().is_empty());
         assert!(v["capabilities"]["tools"].is_object());
         assert!(v["capabilities"]["resources"].is_object());
-        // `prompts` must be advertised because we now respond to
-        // `prompts/list` with an empty list. If the capability is
-        // dropped the portal will go back to logging "Failed to
-        // load prompts" against this server every connect.
+        // `prompts` must be advertised because the server answers
+        // `prompts/list` with an empty list. Without the capability
+        // the portal logs "Failed to load prompts" against this
+        // server on every connect.
         assert!(
             v["capabilities"]["prompts"].is_object(),
             "prompts capability must be advertised so the portal stops probing for -32601",
@@ -1236,9 +1236,9 @@ mod tests {
 
     // ── The tile key ────────────────────────────────────────────────
     //
-    // CARTO started watermarking keyless tiles in August 2026 and the
-    // map went grey. The key reaches the browser through the served
-    // bundle; these pin the whole path from the sentinel to the HTML.
+    // CARTO watermarks keyless tiles, which leaves the map grey. The
+    // key reaches the browser through the served bundle; these pin
+    // the whole path from the sentinel to the HTML.
 
     #[test]
     fn ui_bundle_carries_the_tile_key_sentinel_exactly_once() {
@@ -1347,9 +1347,8 @@ mod tests {
 
     #[test]
     fn dispatch_known_methods_still_route_correctly() {
-        // Sanity: the dispatch refactor shouldn't have broken the
-        // existing four spec methods this server actually
-        // implements.
+        // The four spec methods this server implements route to
+        // their handlers.
         for m in ["initialize", "tools/list", "resources/list", "ping"] {
             assert!(
                 dispatch_method(m, &json!({}), "default", None).is_ok(),
