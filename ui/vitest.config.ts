@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 Brutor AI Ltd.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { defineConfig } from "vitest/config";
 
 // Vitest config kept separate from vite.config.ts so the production

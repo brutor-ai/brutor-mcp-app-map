@@ -1,6 +1,6 @@
 target/
 ui/node_modules/
-ui-dist/*.html
+ui-dist/*
 !ui-dist/.gitkeep
 .DS_Store
 *.swp

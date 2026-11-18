@@ -3,6 +3,7 @@
   "version": "0.11.32",
   "type": "module",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Bundled UI for the Brutor Map MCP App. Output is a single self-contained HTML file consumed by the Rust server via include_str!.",
   "scripts": {
     "build": "vite build",

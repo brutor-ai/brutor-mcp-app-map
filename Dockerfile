@@ -1,4 +1,6 @@
 # syntax=docker/dockerfile:1.7
+# Copyright 2026 Brutor AI Ltd.
+# SPDX-License-Identifier: Apache-2.0
 
 # ──────────────────────────────────────────────────────────────────────
 # Stage 1 — build the UI bundle with Vite.
@@ -59,9 +61,9 @@ FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=server-build /app/target/release/brutor-mcp-app-map /app/brutor-mcp-app-map
 
-# Defaults; the trial download bundle / dev compose / SaaS ECS task
-# all override via env. MCP_MAP_SHARED_SECRET is unset by default —
-# safe for local docker-compose, REQUIRED for SaaS ECS.
+# Defaults; override them through the container's environment.
+# MCP_MAP_SHARED_SECRET is unset by default: set it whenever anything
+# other than the gateway in front of the server can reach it.
 ENV MCP_MAP_BIND="0.0.0.0:3001" \
     MCP_MAP_MAX_CONCURRENCY="100" \
     MCP_MAP_REQUEST_TIMEOUT_SECS="30" \

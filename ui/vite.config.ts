@@ -1,6 +1,12 @@
+/*
+ * Copyright 2026 Brutor AI Ltd.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { resolve } from "node:path";
+import { bundledLicences } from "./scripts/bundled-licences.mjs";
 
 // Output path is `../ui-dist/mcp-app.html` so the Rust server's
 // include_str!("../ui-dist/mcp-app.html") picks it up at compile
@@ -11,6 +17,9 @@ import { resolve } from "node:path";
 // _meta.ui.csp).
 export default defineConfig({
   plugins: [
+    // Lists the packages the bundle ships, with their licences
+    // (ui-dist/third-party-licenses.txt; see scripts/bundled-licences.mjs).
+    bundledLicences({ lockFile: resolve(__dirname, "package-lock.json") }),
     viteSingleFile({
       removeViteModuleLoader: true,
       useRecommendedBuildConfig: true,

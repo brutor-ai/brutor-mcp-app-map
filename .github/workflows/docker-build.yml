@@ -1,11 +1,13 @@
+# Copyright 2026 Brutor AI Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
 # =============================================================================
 # GitHub Actions Workflow — Docker Image Build and Publish to GHCR
 #
 # Builds multi-platform Docker images using native runners for each
 # architecture (amd64 on standard ubuntu, arm64 on native ARM runner —
-# no QEMU overhead). Mirrors the pattern in the rest of the
-# brutor-ai-platform repos so the trial bundle, dev compose, and the
-# SaaS ECR mirror all consume the same tags.
+# no QEMU overhead) and publishes them to ghcr.io under this
+# repository's name.
 #
 # Trigger surface:
 #   - push to main / develop                → build + push (no version tag)

@@ -1,180 +1,226 @@
-# =============================================================================
-# GitHub Actions Workflow — CI: Test, Lint, Format
+# Copyright 2026 Brutor AI Ltd.
+# SPDX-License-Identifier: Apache-2.0
+
+# CI of the map MCP server: the UI tests and bundle, tests, Clippy, format, the RustSec
+# audit, cargo-deny against deny.toml, the third-party licence file, the
+# licence header of every source file, the scan for references to records
+# outside this repository, gitleaks.
+# No repository secret.
 #
-# Runs the unified test surface for the brutor-mcp-app-map repo:
-#   - Rust:       cargo test (lib + integration), clippy, rustfmt
-#   - Bundle UI:  npm test (vitest) + npm run build (vite singlefile)
-#
-# The bundle UI build is part of CI because the Rust binary embeds the
-# bundle via `include_str!("../ui-dist/mcp-app.html")` — a broken UI
-# build would otherwise only surface in the Docker workflow. Catching
-# it here keeps the CI signal tight.
-# =============================================================================
+# The licence-header and private-reference checks are the ones Brutor Agent
+# Control runs (scripts/licence_headers.py with scripts/headers.json, and
+# control-plane/tests/private_references.py), fetched from that public
+# repository at a pinned commit and checked against their sha256 before
+# they run.
 
 name: CI
 
 on:
   push:
-    branches:
-      - main
-      - develop
+    branches: [main]
   pull_request:
-    branches:
-      - main
-      - develop
+  workflow_dispatch:
 
 # One run per ref at a time. A newer push cancels the superseded run.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
+  # brutor-ai/brutor-agent-control, the commit the checkers are taken from.
+  BRUTOR_TOOLS_COMMIT: e0ca82a58e9d17eeaff1695fbe1b577cd0c35b98
+  GITLEAKS_VERSION: "8.30.1"
+  # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, from the release's checksums file.
+  GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
 
 jobs:
-  # ===========================================================================
-  # Bundle UI: npm install, vitest run, vite build
-  # ===========================================================================
-  bundle:
-    timeout-minutes: 30
-    name: Bundle UI
+  ui:
+    timeout-minutes: 15
+    name: UI tests and bundle
     runs-on: ubuntu-latest
-
+    defaults:
+      run:
+        working-directory: ui
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: 22
+          cache: npm
           cache-dependency-path: ui/package-lock.json
-
-      - name: Install bundle deps
-        working-directory: ui
-        run: npm ci --no-audit --no-fund
-
-      - name: Run bundle tests
-        working-directory: ui
+      - run: npm ci --no-audit --no-fund
+      - name: Run UI tests
         run: npm run test:run
-
-      - name: Build bundle
-        working-directory: ui
+      # Fails on a bundled package under a licence not reviewed (scripts/bundled-licences.mjs).
+      - name: Build the bundle
         run: npm run build
+      - name: The bundle exists
+        run: test -s ../ui-dist/mcp-app.html
 
-      - name: Verify bundle artifact
-        run: |
-          test -s ui-dist/mcp-app.html
-          echo "✓ ui-dist/mcp-app.html exists ($(wc -c < ui-dist/mcp-app.html) bytes)"
-
-      - name: Upload bundle artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-dist
-          path: ui-dist/mcp-app.html
-          retention-days: 1
-
-  # ===========================================================================
-  # Server: cargo test (lib + integration)
-  # ===========================================================================
   test:
-    timeout-minutes: 45
+    timeout-minutes: 30
     name: Tests
     runs-on: ubuntu-latest
-    needs: bundle
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Cargo registry + build artifacts
-        uses: Swatinem/rust-cache@v2
-
-      # Pull the bundle artifact from the bundle job so include_str!
-      # resolves. Without this the placeholder `<!-- placeholder -->`
-      # in ui-dist/mcp-app.html (or no file at all) would either embed
-      # the wrong thing or fail the compile. Match the path the
-      # Dockerfile writes during stage 1.
-      - name: Download bundle artifact
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
         with:
-          name: ui-dist
-          path: ui-dist
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # The server embeds ui-dist/mcp-app.html at compile time: build it first.
+      - name: Build the UI bundle
+        working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - name: Run tests
+        run: cargo test --locked --all-targets
 
-      - name: cargo test (lib)
-        run: cargo test --lib --verbose
-
-      - name: cargo test (integration)
-        run: cargo test --tests --verbose
-
-  # ===========================================================================
-  # Clippy
-  # ===========================================================================
   clippy:
     timeout-minutes: 30
     name: Clippy
     runs-on: ubuntu-latest
-    needs: bundle
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # The server embeds ui-dist/mcp-app.html at compile time: build it first.
+      - name: Build the UI bundle
+        working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
 
-      - name: Cache Cargo registry + build artifacts
-        uses: Swatinem/rust-cache@v2
-
-      - name: Download bundle artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: ui-dist
-          path: ui-dist
-
-      - name: cargo clippy
-        run: cargo clippy --all-targets --no-deps -- -D warnings
-
-  # ===========================================================================
-  # Rustfmt
-  # ===========================================================================
   fmt:
-    timeout-minutes: 30
+    timeout-minutes: 15
     name: Format
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-
-      - name: cargo fmt --check
+      - name: Check formatting
         run: cargo fmt --all -- --check
 
-  # ===========================================================================
-  # Dependency audit
-  # ===========================================================================
   audit:
     timeout-minutes: 30
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: dtolnay/rust-toolchain@stable
       - name: cargo audit (RustSec advisories)
-        # Fails on any advisory with a known fix; unmaintained/informational
-        # warnings are reported, not fatal.
         run: |
           cargo install cargo-audit --locked
           cargo audit
+
+  deny:
+    timeout-minutes: 30
+    name: Deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@9114bf4d891761788c546334fd37538eae1bf8b3 # v2.87.16
+        with:
+          tool: cargo-deny@0.20.2
+      - name: cargo deny check
+        run: cargo deny --locked check
+
+  third-party-licences:
+    timeout-minutes: 30
+    name: Third-party licences
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # The server embeds ui-dist/mcp-app.html at compile time: build it first.
+      - name: Build the UI bundle
+        working-directory: ui
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install cargo-about
+        run: cargo install --locked --features cli cargo-about@0.9.3
+      - name: THIRD_PARTY_LICENSES is current
+        run: scripts/third-party-licenses.sh --check
+
+  repository:
+    timeout-minutes: 10
+    name: Licence headers and private references
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+      - name: Fetch the checkers (pinned, checksums verified)
+        run: |
+          mkdir -p /tmp/brutor-tools
+          base="https://raw.githubusercontent.com/brutor-ai/brutor-agent-control/${BRUTOR_TOOLS_COMMIT}"
+          curl -fsSL -o /tmp/brutor-tools/licence_headers.py "$base/scripts/licence_headers.py"
+          curl -fsSL -o /tmp/brutor-tools/headers.json "$base/scripts/headers.json"
+          curl -fsSL -o /tmp/brutor-tools/private_references.py "$base/control-plane/tests/private_references.py"
+          cd /tmp/brutor-tools
+          printf '%s  %s\n' \
+            7c83ac7483aa1b3c86c5c18084d2b4e08b19e871555aabc5efd71b43cbc6ab26 licence_headers.py \
+            aadc9b7cab1dbb75ddc8127740cf596870ed2b7c9378d8221d37917deb6ce64b headers.json \
+            23c1d253695a284b1356b1cc9d9c3c2b94ecea8de3a72f3c6ac82d959de6cc0e private_references.py \
+            | sha256sum -c -
+      - name: Every source file carries the Apache-2.0 header
+        run: python3 /tmp/brutor-tools/licence_headers.py check . --edition community
+      - name: No reference to a record outside this repository
+        run: python3 /tmp/brutor-tools/private_references.py .
+
+  secrets:
+    timeout-minutes: 15
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      # The pinned release, checked against its published sha256 before it runs.
+      - name: Install gitleaks
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks version
+      # The tree, then a pull request's own commits, else the whole history.
+      - name: Scan for secrets
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          /tmp/gitleaks dir --redact --no-banner --exit-code 1 .
+          if [ -n "$BASE" ]; then
+            /tmp/gitleaks git --redact --no-banner --exit-code 1 --log-opts="$BASE..$HEAD" .
+          else
+            /tmp/gitleaks git --redact --no-banner --exit-code 1 .
+          fi

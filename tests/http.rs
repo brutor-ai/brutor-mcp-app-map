@@ -1,3 +1,6 @@
+// Copyright 2026 Brutor AI Ltd.
+// SPDX-License-Identifier: Apache-2.0
+
 //! HTTP integration tests for brutor-mcp-app-map.
 //!
 //! Drives the real `Router` returned by `build_app` via
@@ -408,7 +411,7 @@ async fn missing_method_field_returns_4xx() {
 
 #[tokio::test]
 async fn id_is_echoed_back_on_response() {
-    // Per JSON-RPC 2.0 §5: the response `id` MUST equal the request id.
+    // JSON-RPC 2.0, "Response object": the response `id` MUST equal the request id.
     let app = open_app();
     let body = json!({"jsonrpc": "2.0", "id": 42, "method": "ping", "params": {}});
     let req = Request::builder()

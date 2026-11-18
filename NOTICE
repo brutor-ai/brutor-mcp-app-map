@@ -1,0 +1,33 @@
+Brutor MCP App Map
+Copyright 2026 Brutor AI Ltd.
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product is a sample MCP server with an interactive map user interface,
+for use with Brutor Agent Control or any MCP host.
+
+Trademarks
+
+"Brutor" and the Brutor logos are trademarks of Brutor AI Ltd. The Apache
+License does not grant permission to use them (Section 6).
+
+Third-party software in the binary
+
+  The binary embeds the map UI bundle (ui-dist/mcp-app.html), which includes
+  Leaflet (https://leafletjs.com/), unmodified.
+  Copyright (c) 2010-2023, Volodymyr Agafonkin; Copyright (c) 2010-2011,
+  CloudMade. BSD 2-Clause License.
+
+  Every Rust crate and npm package the binary is built from is listed, with
+  its licence text, in THIRD_PARTY_LICENSES.
+
+Map data and tiles
+
+  The map shows basemap tiles that the user's browser loads at run time from
+  CARTO (https://carto.com/attributions); the map data is (c) OpenStreetMap
+  contributors (https://www.openstreetmap.org/copyright). The tiles are not
+  part of this product; the UI shows both attributions. Their use is subject
+  to CARTO's terms and needs a CARTO API key (MCP_MAP_CARTO_API_KEY).
+
+  data/pois.json is a short hand-written list of well-known places and their
+  coordinates, used as demo data.

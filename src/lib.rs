@@ -1,3 +1,6 @@
+// Copyright 2026 Brutor AI Ltd.
+// SPDX-License-Identifier: Apache-2.0
+
 //! Brutor MCP App — Map server library.
 //!
 //! Stateless, multi-tenant MCP server that exposes a Leaflet-based
