@@ -21,6 +21,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
     buildPopupHtml,
     createHostBridge,
@@ -143,6 +145,37 @@ describe("buildPopupHtml", () => {
     it("omits distance span when distance is missing", () => {
         const html = buildPopupHtml({ name: "x", lat: 0, lng: 0 });
         expect(html).not.toContain("km away");
+    });
+
+    // A host frames the view under a policy that allows no inline style
+    // attribute it did not hash (the Portal: `style-src-attr` by the hash
+    // of each attribute in the served document only). A popup is markup
+    // made at run time, so it styles by class, never by `style=`.
+    it("styles the type and distance by class, with no inline style", () => {
+        const html = buildPopupHtml({
+            name: "x",
+            lat: 0,
+            lng: 0,
+            type: "landmark",
+            distance_km: 1,
+        });
+        expect(html).not.toMatch(/\sstyle\s*=/i);
+        expect(html).toContain('<span class="popup-meta">landmark</span>');
+        expect(html).toContain('<span class="popup-meta">1.00 km away</span>');
+    });
+
+    it("has the popup classes defined in the document's stylesheet", () => {
+        const doc = readFileSync(resolve(__dirname, "../../mcp-app.html"), "utf8");
+        expect(doc).toMatch(/\.popup-meta\s*\{[^}]*color:\s*#888[^}]*font-size:\s*11px/);
+    });
+
+    it("leaves no inline style attribute in any markup the app writes", () => {
+        // The other markup-writing sources, scanned: a `style=` written into
+        // a template string would be blocked the same way.
+        for (const file of ["../protocol.ts", "../mcp-app.ts", "../../mcp-app.html"]) {
+            const text = readFileSync(resolve(__dirname, file), "utf8");
+            expect(text, file).not.toMatch(/<[a-z][^>]*\sstyle\s*=/i);
+        }
     });
 });
 

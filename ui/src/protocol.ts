@@ -135,18 +135,20 @@ export function escapeHtml(s: string): string {
 
 /** Body for a Leaflet popup. Always carries a `find-nearby` button so
  * the user can drill in from any marker; optional `type` and
- * `distance_km` are surfaced when the server included them. */
+ * `distance_km` are surfaced when the server included them. Styled by
+ * class (`mcp-app.html`), never by a `style` attribute: a host's policy
+ * allows only the inline style attributes of the served document. */
 export function buildPopupHtml(m: Marker): string {
     const parts: string[] = [];
     parts.push(`<strong>${escapeHtml(m.name)}</strong>`);
     if (m.type) {
         parts.push(
-            `<br><span style="color:#888;font-size:11px">${escapeHtml(m.type)}</span>`,
+            `<br><span class="popup-meta">${escapeHtml(m.type)}</span>`,
         );
     }
     if (typeof m.distance_km === "number") {
         parts.push(
-            `<br><span style="color:#888;font-size:11px">${m.distance_km.toFixed(2)} km away</span>`,
+            `<br><span class="popup-meta">${m.distance_km.toFixed(2)} km away</span>`,
         );
     }
     parts.push(

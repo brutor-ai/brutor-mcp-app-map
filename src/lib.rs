@@ -394,23 +394,39 @@ pub fn initialize_result() -> Value {
 /// `extractMcpAppRef` keys off `_meta.ui.resourceUri` on the result
 /// to decide whether to mount an iframe — without it on the result,
 /// the portal renders the text content as plain chat output and the
-/// map never appears.
+/// map never appears. The view's policy is the resource's
+/// ([`resource_ui_meta`]), not the tool's.
 pub fn ui_meta() -> Value {
     json!({
         "ui": {
             "resourceUri": RESOURCE_URI,
+        }
+    })
+}
+
+/// Where the view loads its tiles from: CARTO's basemap CDN (Voyager,
+/// subdomains `a`–`d`). CARTO rather than OpenStreetMap because OSM's tile
+/// servers refuse requests without a Referer, which a sandboxed view (an
+/// opaque origin) never sends.
+pub const TILE_DOMAIN: &str = "https://*.basemaps.cartocdn.com";
+
+/// `_meta.ui` of the resource (in `resources/list` and on the
+/// `resources/read` content item): the MCP Apps policy declaration the
+/// host builds the view's Content-Security-Policy from. `resourceDomains`
+/// are the origins its scripts, styles, images, fonts and media may come
+/// from: the tile CDN only (everything else is inlined by Vite).
+/// `connectDomains` are what it may connect to: nothing (its tool calls go
+/// through the host by `postMessage`). It writes no inline style attribute
+/// at run time (popups style by class), so a host that hashes the
+/// document's own attributes allows all it needs. It asks for no
+/// permission (camera, microphone, geolocation, clipboard).
+pub fn resource_ui_meta() -> Value {
+    json!({
+        "ui": {
             "csp": {
-                // Explicit CSP for the iframe content. Leaflet pulls
-                // tiles from CARTO's basemap CDN (Voyager); we picked
-                // CARTO because OpenStreetMap's tile servers reject
-                // requests without a Referer header, which sandboxed
-                // srcdoc iframes don't send. No external scripts —
-                // everything is inlined by Vite.
-                "img-src": ["'self'", "data:", "https://*.basemaps.cartocdn.com"],
-                "connect-src": ["'self'"],
-                "style-src": ["'self'", "'unsafe-inline'"],
+                "connectDomains": [],
+                "resourceDomains": [TILE_DOMAIN],
             },
-            "permissions": []
         }
     })
 }
@@ -468,6 +484,7 @@ pub fn resources_list_result() -> Value {
                 "name": "Map App",
                 "description": "Bundled Leaflet map UI rendered as an MCP App.",
                 "mimeType": MCP_APP_MIME_TYPE,
+                "_meta": resource_ui_meta(),
             }
         ]
     })
@@ -484,6 +501,7 @@ pub fn resources_read(params: &Value, tile_key: Option<&str>) -> Result<Value, V
                 "uri": RESOURCE_URI,
                 "mimeType": MCP_APP_MIME_TYPE,
                 "text": ui_html_with_tile_key(tile_key),
+                "_meta": resource_ui_meta(),
             }
         ]
     }))
@@ -876,9 +894,76 @@ mod tests {
         for t in tools {
             // _meta.ui.resourceUri is the load-bearing field for MCP Apps.
             assert_eq!(t["_meta"]["ui"]["resourceUri"], RESOURCE_URI);
-            // CSP keys present so the iframe can enforce them.
-            assert!(t["_meta"]["ui"]["csp"].is_object());
+            // The policy is the resource's (MCP Apps: `_meta.ui.csp` of
+            // the resource), not the tool's.
+            assert!(t["_meta"]["ui"].get("csp").is_none(), "{t}");
         }
+    }
+
+    // ── the resource's declared policy (MCP Apps `_meta.ui.csp`) ─────
+
+    fn declared_csp(item: &Value) -> &Value {
+        &item["_meta"]["ui"]["csp"]
+    }
+
+    #[test]
+    fn the_resource_declares_the_tile_cdn_as_a_resource_domain() {
+        let read = resources_read(&json!({"uri": RESOURCE_URI}), None).unwrap();
+        let listed = resources_list_result();
+        for item in [&read["contents"][0], &listed["resources"][0]] {
+            let csp = declared_csp(item);
+            assert_eq!(
+                csp["resourceDomains"],
+                json!(["https://*.basemaps.cartocdn.com"]),
+                "{item}"
+            );
+            // The view connects nowhere: tool calls go through the host.
+            assert_eq!(csp["connectDomains"], json!([]), "{item}");
+        }
+    }
+
+    #[test]
+    fn the_declared_policy_uses_the_mcp_apps_names_only() {
+        // A host reads `connectDomains` and `resourceDomains`; a CSP
+        // directive name (`img-src`, ...) is read by none and would leave
+        // the tiles blocked.
+        let read = resources_read(&json!({"uri": RESOURCE_URI}), None).unwrap();
+        let csp = declared_csp(&read["contents"][0]).as_object().unwrap();
+        let mut keys: Vec<&str> = csp.keys().map(String::as_str).collect();
+        keys.sort_unstable();
+        assert_eq!(keys, ["connectDomains", "resourceDomains"]);
+    }
+
+    #[test]
+    fn every_https_origin_the_bundle_loads_from_is_declared() {
+        // The tile URL is in the built bundle; its host must match a
+        // declared resource domain, or the host's policy blocks the tiles.
+        let html = ui_html_with_tile_key(None);
+        let tile = html
+            .split("https://")
+            .skip(1)
+            .find(|rest| rest.starts_with("{s}."))
+            .expect("the bundle holds the tile URL");
+        let host = tile.split('/').next().unwrap().replace("{s}", "a");
+        let read = resources_read(&json!({"uri": RESOURCE_URI}), None).unwrap();
+        let declared = declared_csp(&read["contents"][0])["resourceDomains"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| {
+                d.as_str()
+                    .unwrap()
+                    .trim_start_matches("https://")
+                    .to_string()
+            })
+            .collect::<Vec<_>>();
+        assert!(
+            declared.iter().any(|d| match d.strip_prefix("*.") {
+                Some(parent) => host.ends_with(&format!(".{parent}")),
+                None => *d == host,
+            }),
+            "{host} not in {declared:?}"
+        );
     }
 
     #[test]

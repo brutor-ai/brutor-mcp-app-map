@@ -34,7 +34,12 @@ The bundled UI uses Leaflet with CARTO's Voyager basemap (OSM-derived;
 OpenStreetMap's own tile servers refuse the sandboxed iframe, which sends
 no Referer). No external script fetches at runtime — `vite-plugin-singlefile`
 inlines all JS/CSS and Leaflet's marker icon images as data URLs. The only
-outbound call the iframe makes is for tile PNGs, whitelisted via `_meta.ui.csp`.
+outbound call the iframe makes is for tile PNGs, from the one origin the
+resource declares in its MCP Apps policy: `_meta.ui.csp.resourceDomains =
+["https://*.basemaps.cartocdn.com"]`, `connectDomains = []`. Popups style by
+CSS class, never by an inline `style` attribute, so the view renders under a
+host policy that allows only the document's own (hashed) inline styles, as the
+Brutor Portal's does.
 
 **Tile API key (required since August 2026).** CARTO now answers keyless
 tile requests with a watermark tile reading "API KEY REQUIRED", so without
@@ -149,8 +154,8 @@ The methods it answers:
 - `initialize` → returns `protocolVersion`, capabilities, server info.
 - `tools/list` → returns the two tools, each with `_meta.ui.resourceUri`.
 - `tools/call` → dispatches `show_location` / `find_nearby`.
-- `resources/list` → returns the single `ui://map/mcp-app.html` entry.
-- `resources/read` → returns the bundled HTML with mime type `text/html+mcp-ui`.
+- `resources/list` → returns the single `ui://map/mcp-app.html` entry, with its `_meta.ui.csp`.
+- `resources/read` → returns the bundled HTML with mime type `text/html+mcp-ui` and the content item's `_meta.ui.csp`.
 - `prompts/list`, `resources/templates/list` → empty lists.
 - `ping` → empty result.
 

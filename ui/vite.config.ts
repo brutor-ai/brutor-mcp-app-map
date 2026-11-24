@@ -13,8 +13,8 @@ import { bundledLicences } from "./scripts/bundled-licences.mjs";
 // time. Single-file mode inlines all JS + CSS + Leaflet's marker
 // PNG icons (as data URLs via the imports in mcp-app.ts), so the
 // resulting HTML is self-contained — the iframe's only outbound
-// network calls are OSM tile fetches (whitelisted in the server's
-// _meta.ui.csp).
+// network calls are CARTO tile fetches (the resource's declared
+// _meta.ui.csp.resourceDomains, in the server's resource_ui_meta).
 export default defineConfig({
   plugins: [
     // Lists the packages the bundle ships, with their licences
