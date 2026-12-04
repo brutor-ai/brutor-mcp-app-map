@@ -99,7 +99,7 @@ async fn health_returns_200_with_status_ok() {
 #[tokio::test]
 async fn health_does_not_require_auth() {
     // Even when shared_secret is set, /health must remain reachable
-    // for ECS / docker healthchecks (which don't carry a bearer).
+    // for container healthchecks (which don't carry a bearer).
     let app = auth_app("topsecret");
     let req = Request::builder()
         .uri("/health")

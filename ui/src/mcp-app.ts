@@ -22,12 +22,12 @@
  * Pure protocol logic (RPC correlation, escapeHtml, popup HTML) lives
  * in `protocol.ts` so it's exhaustively unit-tested without dragging
  * Leaflet into the test runtime. This file is deliberately thin and
- * not unit-tested — the integration surface is exercised by the
- * Playwright-style smoke during the trial bundle build.
+ * has no unit tests of its own.
  *
  * Keep dependencies thin: Leaflet only, postMessage hand-rolled.
  * `vite-plugin-singlefile` inlines everything into the HTML so the
- * runtime never fetches anything except OSM tiles.
+ * runtime never fetches anything except the basemap tiles (CARTO,
+ * the one origin the resource declares).
  */
 
 import L from "leaflet";

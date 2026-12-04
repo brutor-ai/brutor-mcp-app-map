@@ -16,7 +16,7 @@
 //!
 //! Wire-level: streamable-http MCP transport (POST /mcp) carrying
 //! JSON-RPC 2.0. Resource read serves the bundled HTML at the
-//! MCP-Apps mime type. Health check at GET /health for ECS / docker
+//! MCP-Apps mime type. Health check at GET /health for container
 //! healthchecks.
 //!
 //! Auth: shared bearer secret in env (`MCP_MAP_SHARED_SECRET`). The
@@ -87,14 +87,14 @@ pub struct Poi {
 pub struct AppState {
     /// Optional shared bearer secret. When set, every /mcp request must
     /// carry `Authorization: Bearer <secret>`. Empty / unset → no
-    /// auth (fine for local docker-compose; the SaaS deploy injects
-    /// this from Secrets Manager).
+    /// auth (fine when only the gateway in front of the server can
+    /// reach it, as in a local Docker Compose network).
     pub shared_secret: Option<String>,
     /// CARTO basemap API key, injected into the UI bundle when it is
     /// served. CARTO's basemap CDN answers keyless
     /// tile requests with a watermark tile reading "API KEY REQUIRED"
     /// instead of map data, so without a key the map renders grey.
-    /// A free key covers the trial's usage; see README.
+    /// A free key covers a sample's usage; see README.
     pub tile_key: Option<String>,
 }
 
@@ -351,15 +351,13 @@ pub fn dispatch_method(
         "resources/list" => Ok(resources_list_result()),
         "resources/read" => resources_read(params, tile_key),
         // Empty-list responses for capability-discovery methods we
-        // don't actually use. Returning `-32601` produced noisy
-        // `Failed to load prompts` / `Failed to load resource
-        // templates` errors in the portal console (see
-        // `mcpClient.ts::loadPrompts` / `loadResourceTemplates`)
-        // because the portal probes every server unconditionally
-        // at connect time. Per the MCP spec it's perfectly valid
-        // to advertise zero items rather than refuse the method —
-        // the portal then renders an empty section instead of an
-        // error toast.
+        // don't actually use. A host that probes every list method
+        // of every server at connect time (the Brutor User Portal
+        // does) logs `-32601` as "Failed to load prompts" / "Failed
+        // to load resource templates". Per the MCP spec it's
+        // perfectly valid to advertise zero items rather than refuse
+        // the method — the host then renders an empty section
+        // instead of an error.
         "prompts/list" => Ok(json!({ "prompts": [] })),
         "resources/templates/list" => Ok(json!({ "resourceTemplates": [] })),
         "ping" => Ok(json!({})),
