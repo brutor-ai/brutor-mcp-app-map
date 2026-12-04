@@ -2,7 +2,7 @@
 name = "brutor-mcp-app-map"
 version = "0.11.32"
 edition = "2021"
-rust-version = "1.78"
+rust-version = "1.85"
 description = "A stateless MCP server whose tools render an interactive Leaflet map, as an MCP App. One binary, one Docker image."
 license = "Apache-2.0"
 repository = "https://github.com/brutor-ai/brutor-mcp-app-map"

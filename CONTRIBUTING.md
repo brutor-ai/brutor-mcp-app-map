@@ -2,8 +2,7 @@
 
 Thank you for helping. To report a vulnerability, do not open an issue: follow
 [SECURITY.md](SECURITY.md). Taking part means following the
-[Code of Conduct](https://github.com/brutor-ai/brutor-agent-control/blob/main/CODE_OF_CONDUCT.md)
-of Brutor Agent Control.
+[Code of Conduct](CODE_OF_CONDUCT.md), the same as Brutor Agent Control's.
 
 ## Before you start
 
@@ -22,8 +21,11 @@ git commit -s -m "Describe the change"
 ```
 
 This adds a line `Signed-off-by: Your Name <your address>` to the commit message. Use your
-real name. A pull request with a commit that has no sign-off fails the DCO check and cannot
-be merged. There is no separate contributor licence agreement.
+real name. The sign-off must name the commit's author: the same name and the same address as
+the commit's author line (`git config user.name` and `user.email` when you commit). A pull
+request with a commit that has no such sign-off fails the DCO check and cannot be merged.
+To sign off commits you have already made: `git rebase --signoff main`, then push with
+`--force-with-lease`. There is no separate contributor licence agreement.
 
 Your contribution is licensed under the Apache License, Version 2.0, like the rest of the
 repository (see [`LICENSE`](LICENSE)). Every new source file starts with the two header lines
