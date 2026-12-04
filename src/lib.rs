@@ -562,7 +562,7 @@ pub fn tool_show_location(args: &Value, tenant_id: &str) -> Result<Value, Value>
 
     Ok(json!({
         "content": [
-            {"type": "text", "text": format!("Showing {} at {:.4}, {:.4}", parsed.lat, parsed.lng, zoom)},
+            {"type": "text", "text": format!("Showing {} at {:.4}, {:.4}", parsed.name, parsed.lat, parsed.lng)},
         ],
         "structuredContent": payload,
         "_meta": ui_meta(),
@@ -1032,6 +1032,22 @@ mod tests {
         // _meta.ui.resourceUri is what the portal looks for to mount the
         // iframe — without it the chat just renders text.
         assert_eq!(r["_meta"]["ui"]["resourceUri"], RESOURCE_URI);
+    }
+
+    #[test]
+    fn show_location_text_names_the_place_and_its_coordinates() {
+        // The text content is what a host without MCP Apps support shows,
+        // and what the model reads back: the place, then latitude and
+        // longitude to four decimals.
+        let r = tool_show_location(
+            &json!({"name": "Eiffel Tower", "lat": 48.8584, "lng": 2.2945, "zoom": 16}),
+            "ten",
+        )
+        .unwrap();
+        assert_eq!(
+            r["content"][0]["text"],
+            "Showing Eiffel Tower at 48.8584, 2.2945"
+        );
     }
 
     #[test]
