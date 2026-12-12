@@ -45,7 +45,7 @@ ryu 1.0.23 Apache-2.0 OR BSL-1.0
 serde 1.0.228 MIT OR Apache-2.0
 serde_core 1.0.228 MIT OR Apache-2.0
 serde_derive 1.0.228 MIT OR Apache-2.0
-serde_json 1.0.149 MIT OR Apache-2.0
+serde_json 1.0.157 MIT OR Apache-2.0
 serde_path_to_error 0.1.20 MIT OR Apache-2.0
 serde_urlencoded 0.7.1 MIT OR Apache-2.0
 sharded-slab 0.1.7 MIT
@@ -1111,7 +1111,7 @@ limitations under the License.
 
 ================================================================================
 Apache-2.0
-Used by: itoa 1.0.18, libc 0.2.186, pin-project-lite 0.2.19, proc-macro2 1.0.106, quote 1.0.45, ryu 1.0.23, serde 1.0.228, serde_core 1.0.228, serde_derive 1.0.228, serde_json 1.0.149, serde_path_to_error 0.1.20, serde_urlencoded 0.7.1, syn 2.0.117, sync_wrapper 1.0.2, unicode-ident 1.0.24
+Used by: itoa 1.0.18, libc 0.2.186, pin-project-lite 0.2.19, proc-macro2 1.0.106, quote 1.0.45, ryu 1.0.23, serde 1.0.228, serde_core 1.0.228, serde_derive 1.0.228, serde_json 1.0.157, serde_path_to_error 0.1.20, serde_urlencoded 0.7.1, syn 2.0.117, sync_wrapper 1.0.2, unicode-ident 1.0.24
 --------------------------------------------------------------------------------
 Apache License
 Version 2.0, January 2004
